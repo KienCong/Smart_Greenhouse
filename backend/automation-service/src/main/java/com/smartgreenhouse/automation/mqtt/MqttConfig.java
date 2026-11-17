@@ -12,7 +12,9 @@ public class MqttConfig {
     @Bean(destroyMethod = "disconnect")
     public MqttClient mqttClient(
             @Value("${mqtt.broker}") String broker,
-            @Value("${mqtt.client-id}") String clientId
+            @Value("${mqtt.client-id}") String clientId,
+            @Value("${mqtt.username}") String username,
+            @Value("${mqtt.password}") String password
     ) throws Exception {
 
         MqttClient client = new MqttClient(
@@ -23,6 +25,8 @@ public class MqttConfig {
         );
 
         MqttConnectOptions options = new MqttConnectOptions();
+        options.setUserName(username);
+        options.setPassword(password.toCharArray());    
         options.setAutomaticReconnect(true);
         options.setCleanSession(false);
 

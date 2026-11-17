@@ -7,8 +7,10 @@
 // MQTT
 // Phải là IP LAN của máy tính chạy Mosquitto,
 // KHÔNG sử dụng localhost hoặc 127.0.0.1.
-#define MQTT_HOST       "172.20.10.4"
+#define MQTT_HOST       "112.137.129.218"
 #define MQTT_PORT       1883
+#define MQTT_USER       "esp32_gh"
+#define MQTT_PASS       "uet12345"
 
 // Gateway
 #define FIELD_ID        "6ae17860acc00a053d9c7a7e"
