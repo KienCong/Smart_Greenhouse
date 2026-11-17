@@ -35,7 +35,7 @@ bool MqttManager::isConnected() {
 bool MqttManager::reconnect() {
     Serial.println("[MQTT] Connecting...");
 
-    if (mqttClient.connect(MQTT_CLIENT_ID)) {
+    if (mqttClient.connect(MQTT_CLIENT_ID, MQTT_USER, MQTT_PASS)) {
         Serial.println("[MQTT] Connected");
 
         if (mqttClient.subscribe(commandTopic.c_str(), 1)) {
