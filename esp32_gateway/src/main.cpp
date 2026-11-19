@@ -12,7 +12,7 @@ void setup() {
 
     Serial.println();
     Serial.println("================================");
-    Serial.println(" ESP32 GREENHOUSE GATEWAY");
+    Serial.println(" ESP8266 GREENHOUSE GATEWAY");
     Serial.println("================================");
 
     // 1. Khởi tạo LED

@@ -5,6 +5,7 @@
 class LedStatus {
 public:
     static void begin();
-    static void turnOn();
-    static void turnOff();
+
+    static void turnOn(unsigned int pin);
+    static void turnOff(unsigned int pin);
 };

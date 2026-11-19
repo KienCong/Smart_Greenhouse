@@ -1,7 +1,7 @@
 #include "WifiManager.h"
 
 #include <Arduino.h>
-#include <WiFi.h>
+#include <ESP8266WiFi.h>
 
 #include "app_config.h"
 
@@ -46,7 +46,6 @@ void WifiManager::reconnect() {
     if (now - lastReconnectAttempt >= 5000) {
         lastReconnectAttempt = now;
         Serial.println("[WIFI] Reconnecting...");
-        WiFi.disconnect();
         WiFi.reconnect();
     }
 }
