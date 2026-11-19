@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 #include <PubSubClient.h>
-#include <WiFi.h>
+#include <ESP8266WiFi.h>
 
 class MqttManager {
 private:
@@ -10,6 +10,7 @@ private:
     PubSubClient mqttClient;
 
     String commandTopic;
+    String fanCommandTopic;
     unsigned long lastReconnectAttempt;
 
     static void callback(

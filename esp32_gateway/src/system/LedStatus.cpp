@@ -2,25 +2,28 @@
 #include "app_config.h"
 
 void LedStatus::begin() {
-    pinMode(LED_PIN, OUTPUT);
-    turnOff();
+    pinMode(PUMP_PIN, OUTPUT);
+    turnOff(PUMP_PIN);
+
+    pinMode(FAN_PIN, OUTPUT);
+    turnOff(FAN_PIN);
 }
 
-void LedStatus::turnOn() {
-#if LED_ACTIVE_HIGH
-    digitalWrite(LED_PIN, HIGH);
+void LedStatus::turnOn(unsigned int pin) {
+#if ACTIVE_HIGH
+    digitalWrite(pin, HIGH);
 #else
-    digitalWrite(LED_PIN, LOW);
+   digitalWrite(pin, LOW);
 #endif
 
-    Serial.println("[LED] ON");
+    Serial.println("[LED]ON");
 }
 
-void LedStatus::turnOff() {
-#if LED_ACTIVE_HIGH
-    digitalWrite(LED_PIN, LOW);
+void LedStatus::turnOff(unsigned int pin) {
+#if ACTIVE_HIGH
+    digitalWrite(pin, LOW);
 #else
-    digitalWrite(LED_PIN, HIGH);
+    digitalWrite(pin, HIGH);
 #endif
 
     Serial.println("[LED] OFF");

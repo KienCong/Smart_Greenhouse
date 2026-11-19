@@ -16,9 +16,13 @@
 #define FIELD_ID        "6ae17860acc00a053d9c7a7e"
 #define GATEWAY_ID      "gateway01"
 
-// LED
-#define LED_PIN         25
-#define LED_ACTIVE_HIGH 1
+// Pump
+#define PUMP_PIN       D1
+
+// Fan
+#define FAN_PIN        D2
+
+#define ACTIVE_HIGH 1
 
 // MQTT
 #define MQTT_CLIENT_ID  "esp32-gateway-01"

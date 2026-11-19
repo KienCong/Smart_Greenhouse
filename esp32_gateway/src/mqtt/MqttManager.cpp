@@ -24,8 +24,15 @@ void MqttManager::begin() {
         "PUMP_01"
     );
 
-    Serial.println("[MQTT] Command topic:");
+    fanCommandTopic = TopicBuilder::commandTopic(
+        FIELD_ID,
+        "FAN_01"
+    );
+
+    Serial.println("[MQTT] Command topic (PUMP_01):");
     Serial.println(commandTopic);
+    Serial.println("[MQTT] Command topic (FAN_01):");
+    Serial.println(fanCommandTopic);
 }
 
 bool MqttManager::isConnected() {
@@ -39,9 +46,15 @@ bool MqttManager::reconnect() {
         Serial.println("[MQTT] Connected");
 
         if (mqttClient.subscribe(commandTopic.c_str(), 1)) {
-            Serial.println("[MQTT] Subscribed successfully");
+            Serial.println("[MQTT] Subscribed PUMP_01 successfully");
         } else {
-            Serial.println("[MQTT] Subscribe failed");
+            Serial.println("[MQTT] Subscribe PUMP_01 failed");
+        }
+
+        if (mqttClient.subscribe(fanCommandTopic.c_str(), 1)) {
+            Serial.println("[MQTT] Subscribed Fan_01 successfully");
+        } else {
+            Serial.println("[MQTT] Subscribe Fan_01 failed");
         }
         return true;
     } else {
