@@ -26,3 +26,17 @@
   background: var(--primary);
   color: #ffffff;
 }
+
+.history-message {
+  padding: 24px 16px 8px;
+  color: #64748b;
+  text-align: center;
+}
+
+#historyPagination[hidden] {
+  display: none;
+}
+
+#historyCurrentPage {
+  cursor: default;
+}

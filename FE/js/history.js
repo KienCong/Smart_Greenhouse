@@ -1,166 +1,138 @@
 document.addEventListener('DOMContentLoaded', () => {
   const tbody = document.getElementById('historyTableBody');
-  const paginationContainer = document.getElementById('historyPagination');
+  const message = document.getElementById('historyMessage');
+  const pagination = document.getElementById('historyPagination');
+  const pageNumber = document.getElementById('historyCurrentPage');
+  const prevButton = document.getElementById('historyPrevPage');
+  const nextButton = document.getElementById('historyNextPage');
   const pills = document.querySelectorAll('#historyFilterPills .pill-btn');
-  
-  const PAGE_SIZE = 10; // Tối đa 10 phần tử mỗi trang
-  let currentPage = 1;
+
+  const PAGE_SIZE = 10;
+  const dateFormat = new Intl.DateTimeFormat('vi-VN', {
+    dateStyle: 'short',
+    timeStyle: 'medium',
+    hourCycle: 'h23'
+  });
+  const durationFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+  const deviceLabels = new Map([
+    ['PUMP', ['Máy bơm', 'badge-blue']],
+    ['FAN', ['Quạt', 'badge-yellow']]
+  ]);
+  const stateLabels = new Map([
+    ['waiting', ['Chờ thực thi', 'badge-yellow']],
+    ['running', ['Đang chạy', 'badge-blue']],
+    ['cancel', ['Đã hủy', 'badge-red']],
+    ['finished', ['Hoàn tất', 'badge-green']]
+  ]);
+  const triggerLabels = new Map([
+    ['MANUAL', 'Thủ công'],
+    ['AUTO', 'Tự động']
+  ]);
+
+  let currentPage = 0;
   let currentFilter = 'ALL';
+  let pendingRequest;
 
-  // Chuẩn hóa loại sự kiện để hỗ trợ cả dữ liệu mới và dữ liệu cũ
-  function normalizeLogType(item) {
-    if (item.type === 'Máy bơm' || item.type === 'Quạt' || item.type === 'Cảnh báo') {
-      return item.type;
-    }
-    const evt = (item.event || '').toLowerCase();
-    if (evt.includes('bơm') || evt.includes('tưới')) return 'Máy bơm';
-    if (evt.includes('quạt')) return 'Quạt';
-    if (item.type === 'Cảnh báo') return 'Cảnh báo';
-    return item.type;
+  function formatDate(value, planned) {
+    const timestamp = Date.parse(value);
+    if (!Number.isFinite(timestamp)) return '—';
+    return dateFormat.format(timestamp) + (planned ? ' (dự kiến)' : '');
   }
 
-  function getBadgeForType(type) {
-    if (type === 'Cảnh báo') return `<span class="badge badge-red">${type}</span>`;
-    if (type === 'Máy bơm') return `<span class="badge" style="background:#e0f2fe; color:#0284c7; border:1px solid #bae6fd;">Máy bơm</span>`;
-    if (type === 'Quạt') return `<span class="badge" style="background:#fef3c7; color:#d97706; border:1px solid #fde68a;">Quạt</span>`;
-    if (type === 'Tự động') return `<span class="badge" style="background:#f3e8ff; color:#7e22ce;">${type}</span>`;
-    return `<span class="badge badge-blue">${type}</span>`;
+  function formatDuration(seconds, planned) {
+    if (!Number.isFinite(seconds) || seconds < 0) return '—';
+    return `${durationFormat.format(seconds)} giây${planned ? ' (dự kiến)' : ''}`;
   }
 
-  function getBadgeForStatus(status) {
-    if (status === 'Thành công') return `<span class="badge badge-green">${status}</span>`;
-    if (status === 'Đã xử lý') return `<span class="badge badge-red">${status}</span>`;
-    return status;
-  }
+  function createActivityRow(activity) {
+    const plannedStart = activity.state === 'waiting' || activity.state === 'cancel';
+    const plannedEnd = plannedStart || (activity.state === 'running' && activity.endTime != null);
+    const columns = [
+      deviceLabels.get(activity.deviceType) || ['Thiết bị', 'badge-blue'],
+      [formatDate(activity.startTime, plannedStart)],
+      [formatDate(activity.endTime, plannedEnd)],
+      [formatDuration(activity.durationSeconds, plannedEnd)],
+      [triggerLabels.get(activity.triggerType) || '—'],
+      stateLabels.get(activity.state) || ['Không xác định']
+    ];
 
-  function renderPagination(totalItems) {
-    if (!paginationContainer) return;
-    const totalPages = Math.ceil(totalItems / PAGE_SIZE) || 1;
-
-    if (totalItems === 0) {
-      paginationContainer.innerHTML = '';
-      return;
-    }
-
-    // Nút Trang trước (<)
-    let html = `
-      <button class="page-num" id="historyPrevPage" ${currentPage <= 1 ? 'disabled' : ''} title="Trang trước">&lt;</button>
-    `;
-
-    // Tính toán các trang hiển thị
-    const pages = [];
-    if (totalPages <= 7) {
-      for (let i = 1; i <= totalPages; i++) pages.push(i);
-    } else {
-      pages.push(1);
-      if (currentPage > 3) pages.push('…');
-      for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
-        pages.push(i);
-      }
-      if (currentPage < totalPages - 2) pages.push('…');
-      pages.push(totalPages);
-    }
-
-    pages.forEach(p => {
-      if (p === '…') {
-        html += `<span style="display:flex; align-items:center; justify-content:center; width:32px; height:32px; color:#94a3b8; font-weight:600;">…</span>`;
+    const row = document.createElement('tr');
+    for (const [label, badgeClass] of columns) {
+      const cell = row.insertCell();
+      if (badgeClass) {
+        const badge = document.createElement('span');
+        badge.className = `badge ${badgeClass}`;
+        badge.textContent = label;
+        cell.append(badge);
       } else {
-        html += `<button class="page-num ${p === currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`;
+        cell.textContent = label;
       }
-    });
-
-    // Nút Trang tiếp (>)
-    html += `
-      <button class="page-num" id="historyNextPage" ${currentPage >= totalPages ? 'disabled' : ''} title="Trang tiếp">&gt;</button>
-    `;
-
-    paginationContainer.innerHTML = html;
-
-    // Gắn sự kiện nút Trước
-    const prevBtn = document.getElementById('historyPrevPage');
-    if (prevBtn) {
-      prevBtn.addEventListener('click', () => {
-        if (currentPage > 1) {
-          currentPage--;
-          renderTable();
-        }
-      });
     }
-
-    // Gắn sự kiện nút Tiếp
-    const nextBtn = document.getElementById('historyNextPage');
-    if (nextBtn) {
-      nextBtn.addEventListener('click', () => {
-        if (currentPage < totalPages) {
-          currentPage++;
-          renderTable();
-        }
-      });
-    }
-
-    // Gắn sự kiện các nút số trang
-    paginationContainer.querySelectorAll('button[data-page]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const p = Number(btn.dataset.page);
-        if (p && p !== currentPage) {
-          currentPage = p;
-          renderTable();
-        }
-      });
-    });
+    return row;
   }
 
-  function renderTable() {
-    if (!tbody) return;
-    const s = getAppState();
-    
-    // Chuẩn hóa và lọc danh sách nhật ký
-    const allFiltered = (s.logs || [])
-      .filter(item => item.type !== 'Cảm biến')
-      .map(item => ({
-        ...item,
-        normalizedType: normalizeLogType(item)
-      }))
-      .filter(item => currentFilter === 'ALL' || item.normalizedType === currentFilter);
+  function showMessage(text) {
+    message.textContent = text;
+    message.hidden = text === '';
+  }
 
-    const totalItems = allFiltered.length;
-    const totalPages = Math.ceil(totalItems / PAGE_SIZE) || 1;
+  async function loadPage(page) {
+    pendingRequest?.abort();
+    const controller = new AbortController();
+    pendingRequest = controller;
+    const { signal } = controller;
 
-    if (currentPage > totalPages) {
-      currentPage = totalPages;
-    }
+    tbody.replaceChildren();
+    pagination.hidden = true;
+    prevButton.disabled = true;
+    nextButton.disabled = true;
 
-    if (totalItems === 0) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:32px; color:#94a3b8;">Không có nhật ký nào cho mục đã chọn</td></tr>`;
-      renderPagination(0);
+    const fieldId = getDeviceActivityFieldId();
+    if (!fieldId) {
+      showMessage('Nhà kính này chưa được cấu hình mã khu vực.');
       return;
     }
 
-    // Giới hạn tối đa 10 phần tử cho trang hiện tại
-    const startIndex = (currentPage - 1) * PAGE_SIZE;
-    const pageRows = allFiltered.slice(startIndex, startIndex + PAGE_SIZE);
+    showMessage('Đang tải lịch sử hoạt động…');
+    const type = currentFilter === 'ALL' ? undefined : currentFilter;
 
-    tbody.innerHTML = pageRows.map(item => `
-      <tr>
-        <td>${item.time}</td>
-        <td>${getBadgeForType(item.normalizedType)}</td>
-        <td>${item.event}</td>
-        <td>${getBadgeForStatus(item.status)}</td>
-      </tr>
-    `).join('');
+    try {
+      const activities = await fetchDeviceActivityPage(fieldId, { page, size: PAGE_SIZE, type, signal });
+      if (signal.aborted) return;
 
-    renderPagination(totalItems);
+      // API trả danh sách thuần. Kiểm tra một bản ghi ở vị trí đầu trang kế tiếp.
+      const hasNext = activities.length === PAGE_SIZE
+        && (await fetchDeviceActivityPage(fieldId, { page: (page + 1) * PAGE_SIZE, size: 1, type, signal })).length > 0;
+      if (signal.aborted) return;
+
+      tbody.replaceChildren(...activities.map(createActivityRow));
+      currentPage = page;
+      pageNumber.textContent = String(page + 1);
+      prevButton.disabled = page === 0;
+      nextButton.disabled = !hasNext;
+      pagination.hidden = activities.length === 0 && page === 0;
+      showMessage(activities.length ? '' : 'Không có hoạt động thiết bị nào trong mục đã chọn.');
+    } catch (error) {
+      if (signal.aborted) return;
+      console.warn('[History] Không thể tải lịch sử hoạt động thiết bị:', error.message);
+      showMessage('Không thể tải lịch sử hoạt động. Bấm bộ lọc để thử lại.');
+    }
   }
 
-  renderTable();
+  prevButton.addEventListener('click', () => loadPage(currentPage - 1));
+  nextButton.addEventListener('click', () => loadPage(currentPage + 1));
 
-  pills.forEach(btn => {
-    btn.addEventListener('click', () => {
-      pills.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentFilter = btn.dataset.filter;
-      currentPage = 1; // Reset về trang 1 khi lọc
-      renderTable();
+  pills.forEach(button => {
+    button.addEventListener('click', () => {
+      for (const pill of pills) {
+        const selected = pill === button;
+        pill.classList.toggle('active', selected);
+        pill.setAttribute('aria-pressed', String(selected));
+      }
+      currentFilter = button.dataset.filter;
+      loadPage(0);
     });
   });
+
+  loadPage(0);
 });

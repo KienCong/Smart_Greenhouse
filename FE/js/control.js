@@ -53,31 +53,31 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   // CÁC PHẦN TỬ GIAO DIỆN
   // =========================================================
-  const modeAutoBtn = document.getElementById('modeAutoBtn');
-  const modeManualBtn = document.getElementById('modeManualBtn');
   const tabBtns = document.querySelectorAll('.tab-btn');
 
-  const autoConfigSection = document.getElementById('autoConfigSection');
-  const manualConfigSection = document.getElementById('manualConfigSection');
-  const autoScheduleCard = document.getElementById('autoScheduleCard');
-  const manualScheduleCard = document.getElementById('manualScheduleCard');
-  const ruleAutoSwitchWrapper = document.getElementById('ruleAutoSwitchWrapper');
 
   const ruleConfigTitle = document.getElementById('ruleConfigTitle');
   const manualListTitle = document.getElementById('manualListTitle');
   const lblManualTime = document.getElementById('lblManualTime');
   const lblManualDuration = document.getElementById('lblManualDuration');
   const manualAlertDesc = document.getElementById('manualAlertDesc');
-
-  let currentMode = 'AUTO'; // 'AUTO' | 'MANUAL'
-
-  // Khởi tạo input datetime-local mặc định (thời điểm hiện tại + 5 phút)
+  const btnScheduleManual = document.getElementById('btnScheduleManual');
+  const manualScheduleForm = document.getElementById('manualScheduleForm');
   const manualScheduleTimeInput = document.getElementById('manualScheduleTime');
-  if (manualScheduleTimeInput) {
-    const now = new Date();
-    now.setMinutes(now.getMinutes() + 5);
-    const localIso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    manualScheduleTimeInput.value = localIso;
+
+
+  function setManualScheduleOpen(open) {
+    if (!manualScheduleForm || !btnScheduleManual || !manualScheduleTimeInput) return;
+
+    manualScheduleForm.hidden = !open;
+    btnScheduleManual.setAttribute('aria-expanded', String(open));
+
+    if (open) {
+      const start = new Date(Date.now() + 5 * 60 * 1000);
+      const localStart = new Date(start.getTime() - start.getTimezoneOffset() * 60000);
+      manualScheduleTimeInput.value = localStart.toISOString().slice(0, 16);
+      manualScheduleTimeInput.focus();
+    }
   }
 
   // Helper lấy active tab hiện tại
@@ -126,46 +126,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // =========================================================
-  // CHUYỂN CHẾ ĐỘ AUTO / MANUAL
-  // =========================================================
-  function updateModeView(mode) {
-    currentMode = mode;
-    const activeTab = getActiveTab();
-
-    if (mode === 'AUTO') {
-      modeAutoBtn?.classList.add('active');
-      modeManualBtn?.classList.remove('active');
-      if (autoConfigSection) autoConfigSection.style.display = 'block';
-      if (manualConfigSection) manualConfigSection.style.display = 'none';
-      if (autoScheduleCard) autoScheduleCard.style.display = 'block';
-      if (manualScheduleCard) manualScheduleCard.style.display = 'none';
-
-      // Ở chế độ AUTO: HIỂN THỊ nút switch Bật ở card header
-      if (ruleAutoSwitchWrapper) ruleAutoSwitchWrapper.style.display = 'flex';
-
-      if (ruleConfigTitle) {
-        ruleConfigTitle.textContent = activeTab === 'quat-thong-gio'
-          ? 'Cấu hình quạt thông gió tự động'
-          : 'Cấu hình tưới tự động';
-      }
-    } else {
-      modeManualBtn?.classList.add('active');
-      modeAutoBtn?.classList.remove('active');
-      if (autoConfigSection) autoConfigSection.style.display = 'none';
-      if (manualConfigSection) manualConfigSection.style.display = 'block';
-      if (autoScheduleCard) autoScheduleCard.style.display = 'none';
-      if (manualScheduleCard) manualScheduleCard.style.display = 'block';
-
-      // Ở chế độ THỦ CÔNG (MANUAL): BỎ ĐI button switch Bật theo yêu cầu
-      if (ruleAutoSwitchWrapper) ruleAutoSwitchWrapper.style.display = 'none';
-
-      updateManualTabLabels(activeTab);
-      updateRunButtonUI();
-      loadManualSchedules();
-    }
-  }
-
   // Cập nhật nhãn và mô tả khi chuyển tab ở chế độ MANUAL
   function updateManualTabLabels(tab) {
     if (tab === 'quat-thong-gio') {
@@ -189,92 +149,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  if (modeAutoBtn && modeManualBtn) {
-    modeAutoBtn.addEventListener('click', () => updateModeView('AUTO'));
-    modeManualBtn.addEventListener('click', () => updateModeView('MANUAL'));
-  }
-
-  // =========================================================
-  // KHỞI TẠO GIÁ TRỊ AUTO TỪ LOCALSTORAGE
-  // =========================================================
-  const s = getAppState();
-  if (s && s.autoRule) {
-    const inputMinSoil = document.getElementById('inputMinSoil');
-    const inputMaxPumpSec = document.getElementById('inputMaxPumpSec');
-    const inputRestMin = document.getElementById('inputRestMin');
-    const inputStartTime = document.getElementById('inputStartTime');
-    const inputEndTime = document.getElementById('inputEndTime');
-
-    if (inputMinSoil) inputMinSoil.value = s.autoRule.minSoilHum ?? 35;
-    if (inputMaxPumpSec) inputMaxPumpSec.value = s.autoRule.maxPumpSec ?? 30;
-    if (inputRestMin) inputRestMin.value = s.autoRule.restMin ?? 10;
-    if (inputStartTime) inputStartTime.value = s.autoRule.startTime || '06:00';
-    if (inputEndTime) inputEndTime.value = s.autoRule.endTime || '18:00';
-  }
-
   // Sự kiện chuyển Tab (Tưới cây / Quạt thông gió)
   tabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
+      const tab = btn.dataset.tab;
+      if (tab !== getActiveTab()) setManualScheduleOpen(false);
       tabBtns.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      const tab = btn.dataset.tab;
-      const lblOn = document.getElementById('lblThresholdOn');
-      const lblMax = document.getElementById('lblMaxRun');
-      const inputMinSoil = document.getElementById('inputMinSoil');
-      const inputMaxPumpSec = document.getElementById('inputMaxPumpSec');
-      const inputRestMin = document.getElementById('inputRestMin');
-      const stateObj = getAppState();
-
-      if (currentMode === 'AUTO') {
-        if (tab === 'quat-thong-gio') {
-          if (ruleConfigTitle) ruleConfigTitle.textContent = 'Cấu hình quạt thông gió tự động';
-          if (lblOn) lblOn.textContent = 'Ngưỡng bật quạt (nhiệt độ °C)';
-          if (lblMax) lblMax.textContent = 'Thời gian chạy quạt tối đa (phút)';
-          if (inputMinSoil) inputMinSoil.value = stateObj.autoRule?.fanOnTemp ?? 32;
-          if (inputMaxPumpSec) inputMaxPumpSec.value = stateObj.autoRule?.fanMaxRunMin ?? 15;
-          if (inputRestMin) inputRestMin.value = stateObj.autoRule?.fanRestMin ?? 30;
-        } else {
-          if (ruleConfigTitle) ruleConfigTitle.textContent = 'Cấu hình tưới tự động';
-          if (lblOn) lblOn.textContent = 'Ngưỡng bật bơm (độ ẩm đất %)';
-          if (lblMax) lblMax.textContent = 'Thời gian tưới tối đa (giây)';
-          if (inputMinSoil) inputMinSoil.value = stateObj.autoRule?.minSoilHum ?? 35;
-          if (inputMaxPumpSec) inputMaxPumpSec.value = stateObj.autoRule?.maxPumpSec ?? 30;
-          if (inputRestMin) inputRestMin.value = stateObj.autoRule?.restMin ?? 10;
-        }
-      } else {
-        updateManualTabLabels(tab);
-        updateRunButtonUI();
-        loadManualSchedules();
-      }
+      updateManualTabLabels(tab);
+      updateRunButtonUI();
+      loadManualSchedules();
     });
   });
-
-  // Lưu cấu hình chế độ AUTO
-  const saveBtn = document.getElementById('saveRuleBtn');
-  if (saveBtn) {
-    saveBtn.addEventListener('click', () => {
-      const stateObj = getAppState();
-      stateObj.autoRule = stateObj.autoRule || {};
-      const activeTab = getActiveTab();
-
-      if (activeTab === 'quat-thong-gio') {
-        stateObj.autoRule.fanOnTemp = Number(document.getElementById('inputMinSoil')?.value) || 32;
-        stateObj.autoRule.fanMaxRunMin = Number(document.getElementById('inputMaxPumpSec')?.value) || 15;
-        stateObj.autoRule.fanRestMin = Number(document.getElementById('inputRestMin')?.value) || 30;
-        addActivityLog('Quạt', `Cài đặt quạt tự động: bật khi nhiệt độ > ${stateObj.autoRule.fanOnTemp}°C, chạy ${stateObj.autoRule.fanMaxRunMin} phút`, 'Thành công');
-      } else {
-        stateObj.autoRule.minSoilHum = Number(document.getElementById('inputMinSoil')?.value) || 35;
-        stateObj.autoRule.maxPumpSec = Number(document.getElementById('inputMaxPumpSec')?.value) || 30;
-        stateObj.autoRule.restMin = Number(document.getElementById('inputRestMin')?.value) || 10;
-        addActivityLog('Máy bơm', `Cài đặt tưới tự động: bật khi độ ẩm < ${stateObj.autoRule.minSoilHum}%, tưới ${stateObj.autoRule.maxPumpSec}s`, 'Thành công');
-      }
-
-      stateObj.autoRule.startTime = document.getElementById('inputStartTime')?.value || '06:00';
-      stateObj.autoRule.endTime = document.getElementById('inputEndTime')?.value || '18:00';
-      saveAppState(stateObj);
-      showToast('Đã lưu cấu hình quy tắc tự động thành công!');
-    });
-  }
 
   // =========================================================
   // BACKEND API: GỬI LỆNH ĐIỀU KHIỂN THIẾT BỊ (ON / OFF)
@@ -333,23 +219,6 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       console.error('[Automation API] Lỗi tạo lịch:', err);
       throw err;
-    }
-  }
-
-  // =========================================================
-  // BACKEND API: TẢI DANH SÁCH LỊCH TỪ BACKEND
-  // =========================================================
-  async function fetchBackendSchedules() {
-    const fieldId = getActiveFieldId();
-    try {
-      const res = await apiFetch(`/schedules/${fieldId}`, { method: 'GET' });
-      if (res.ok) {
-        return await res.json();
-      }
-      return null;
-    } catch (e) {
-      console.warn('[Automation API] Không thể tải lịch từ backend, chuyển sang dữ liệu local:', e.message);
-      return null;
     }
   }
 
@@ -525,7 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return `
         <tr>
           <td><strong style="color:#1e293b;">${item.scheduledTime}</strong></td>
-          <td>${item.durationMinutes} phút</td>
+          <td>${item.durationMinutes == null ? '—' : item.durationMinutes + ' phút'}</td>
           <td>${badgeHtml}</td>
           <td style="text-align:right;">${actionHtml}</td>
         </tr>
@@ -538,8 +407,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const id = btn.dataset.id;
         const isBackend = btn.dataset.isBackend === 'true';
         showToast('Đang hủy lịch hẹn giờ...');
-        if (isBackend) {
-          await deleteBackendSchedule(id);
+        btn.disabled = true;
+        if (isBackend && !await deleteBackendSchedule(id)) {
+          btn.disabled = false;
+          showToast('Không thể hủy lịch trên máy chủ.');
+          return;
         }
         const stateObj = getAppState();
         const localItem = (stateObj.manualSchedules || []).find(x => String(x.id) === String(id));
@@ -553,63 +425,52 @@ document.addEventListener('DOMContentLoaded', () => {
     renderPagination(totalItems);
   }
 
+  let scheduleRequest;
   async function loadManualSchedules() {
-    const tbody = document.getElementById('manualScheduleTableBody');
-    if (!tbody) return;
-
+    scheduleRequest?.abort();
+    scheduleRequest = new AbortController();
+    const { signal } = scheduleRequest;
     const activeTab = getActiveTab();
-    const currentDevice = DEVICE_MAP[activeTab];
+    const type = DEVICE_MAP[activeTab].type.toUpperCase();
+    const fieldId = getActiveFieldId();
+    const activities = new Map();
+    const states = { waiting: 'PENDING', running: 'RUNNING', finished: 'DONE', cancel: 'CANCELLED' };
+    const pageSize = 100;
+    const tbody = document.getElementById('manualScheduleTableBody');
+    document.getElementById('manualPagination').style.display = 'none';
+    tbody.innerHTML = '<tr><td colspan="4">Đang tải lịch thủ công…</td></tr>';
 
-    // Thử lấy danh sách lịch thực từ backend
-    const backendList = await fetchBackendSchedules();
-
-    let displayList = [];
-
-    if (backendList && Array.isArray(backendList)) {
-      const now = new Date();
-      displayList = backendList
-        .filter(item => {
-          const ref = (item.deviceRef || '').toUpperCase();
-          return activeTab === 'quat-thong-gio'
-            ? (ref.includes('FAN') || ref.includes('QUAT'))
-            : (ref.includes('PUMP') || ref.includes('BOM'));
-        })
-        .map(item => {
-          const start = new Date(item.startTime);
-          const end = item.endTime ? new Date(item.endTime) : new Date(start.getTime() + (item.durationSeconds || 0) * 1000);
-          
-          let status = 'PENDING';
-          if (now >= start && now < end) {
-            status = 'RUNNING';
-          } else if (now >= end) {
-            status = 'DONE';
-          }
-
-          const pad = n => String(n).padStart(2, '0');
-          const timeFormatted = `${pad(start.getDate())}/${pad(start.getMonth() + 1)}/${start.getFullYear()} ${pad(start.getHours())}:${pad(start.getMinutes())}`;
-
-          return {
+    let loadedFromServer = false;
+    try {
+      for (let page = 0; ; page++) {
+        const items = await fetchDeviceActivityPage(fieldId, { type, page, size: pageSize, signal });
+        if (signal.aborted) return false;
+        for (const item of items) {
+          if (item.triggerType !== 'MANUAL' || item.deviceType !== type) continue;
+          const start = Date.parse(item.startTime);
+          activities.set(item.id, {
             id: item.id,
-            device: currentDevice.name,
-            targetTab: activeTab,
-            scheduledTime: timeFormatted,
-            durationMinutes: Math.round((item.durationSeconds || 0) / 60),
-            status: status,
+            scheduledTime: Number.isFinite(start) ? new Date(start).toLocaleString('vi-VN') : '—',
+            durationMinutes: Number.isFinite(item.durationSeconds)
+              ? Number((item.durationSeconds / 60).toFixed(2)) : null,
+            status: states[item.state],
             isBackend: true
-          };
-        });
+          });
+        }
+        if (items.length < pageSize) break;
+      }
+      cachedScheduleList = Array.from(activities.values());
+      loadedFromServer = true;
+    } catch (error) {
+      if (signal.aborted) return false;
+      console.warn('[Automation API] Không thể tải hoạt động thiết bị:', error.message);
+      cachedScheduleList = (getAppState().manualSchedules || []).filter(item => item.targetTab === activeTab);
+      showToast('Không thể tải lịch từ máy chủ. Đang hiển thị lịch lưu trên máy.');
     }
 
-    // Nếu backend chưa có hoặc rỗng, dùng dữ liệu local
-    if (!displayList.length) {
-      const stateObj = getAppState();
-      displayList = (stateObj.manualSchedules || []).filter(item => item.targetTab === activeTab);
-    }
-
-    // Lưu cache và reset về trang 1 khi tải lại danh sách mới
-    cachedScheduleList = displayList;
     currentPage = 1;
     renderSchedulePage();
+    return loadedFromServer;
   }
 
   // Nút Làm mới danh sách thủ công
@@ -617,22 +478,31 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnRefresh) {
     btnRefresh.addEventListener('click', async () => {
       showToast('Đang làm mới danh sách lịch...');
-      await loadManualSchedules();
+      const loaded = await loadManualSchedules();
       updateRunButtonUI();
-      showToast('Đã làm mới danh sách lịch!');
+      if (loaded) showToast('Đã làm mới danh sách lịch!');
     });
   }
 
   // =========================================================
   // ĐẶT LỊCH THỦ CÔNG (SCHEDULE MANUAL)
   // =========================================================
-  const btnScheduleManual = document.getElementById('btnScheduleManual');
-  if (btnScheduleManual) {
-    btnScheduleManual.addEventListener('click', async () => {
+  if (btnScheduleManual && manualScheduleForm && manualScheduleTimeInput) {
+    btnScheduleManual.addEventListener('click', () => {
+      setManualScheduleOpen(manualScheduleForm.hidden);
+    });
+
+    document.getElementById('btnCancelManualSchedule')?.addEventListener('click', () => {
+      setManualScheduleOpen(false);
+      btnScheduleManual.focus();
+    });
+
+    manualScheduleForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
       const activeTab = getActiveTab();
       const currentDevice = DEVICE_MAP[activeTab];
       const durationVal = Number(document.getElementById('manualDuration')?.value) || 5;
-      const timeVal = document.getElementById('manualScheduleTime')?.value;
+      const timeVal = manualScheduleTimeInput.value;
 
       if (!timeVal) {
         showToast('⚠️ Vui lòng chọn thời điểm thực thi');
@@ -655,6 +525,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const startTimeIso = new Date(targetDate.getTime() - targetDate.getTimezoneOffset() * 60000)
         .toISOString().slice(0, 19) + offsetStr;
 
+      setManualScheduleOpen(false);
+      btnScheduleManual.focus();
       showToast(`Đang đặt lịch ${currentDevice.name.toLowerCase()} trên máy chủ...`);
 
       try {
@@ -824,6 +696,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Khởi tạo ban đầu
+  updateManualTabLabels(getActiveTab());
   updateRunButtonUI();
+  loadManualSchedules();
 });

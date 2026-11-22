@@ -344,3 +344,32 @@ window.logout = function () {
 
 document.addEventListener('DOMContentLoaded', initCommonLayout);
 
+
+// Mỗi trang dùng một kết nối cho các giá trị cảm biến hiện tại.
+function subscribeLatestTelemetry(onReading) {
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const url = `${protocol}//${location.hostname || 'localhost'}:8080/api/telemetry/latest`;
+  let socket;
+  let retry;
+  let delay = 1000;
+
+  function connect() {
+    socket = new WebSocket(url);
+    socket.onopen = () => { delay = 1000; };
+    socket.onmessage = event => onReading(JSON.parse(event.data));
+    socket.onclose = () => {
+      retry = setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 15000);
+    };
+  }
+
+  window.addEventListener('pagehide', () => {
+    clearTimeout(retry);
+    socket.onclose = null;
+    socket.close();
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) connect();
+  });
+  connect();
+}

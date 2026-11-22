@@ -1,139 +1,207 @@
 // =========================================================
 // CẤU HÌNH API
 // =========================================================
-const OV_API_BASE = 'http://localhost:8080/api/telemetry';
+const OV_ACTIVITY_PAGE_SIZE = 1000;
+const OV_ACTIVITY_REFRESH_MS = 3_000;
+const OV_ACTIVITY_DAY_MS = 24 * 60 * 60_000;
+const OV_ACTIVITY_TICK_COUNT = 5;
+const OV_VIETNAM_OFFSET_MS = 7 * 60 * 60_000;
+const OV_ACTIVITY_TIME_FORMAT = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23'
+});
+const OV_ACTIVITY_SESSION_FORMAT = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  dateStyle: 'short',
+  timeStyle: 'medium',
+  hourCycle: 'h23'
+});
+const OV_ACTIVITY_MINUTE_FORMAT = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 
 // =========================================================
 // LẤY GIÁ TRỊ CẢM BIẾN MỚI NHẤT TỪ API
 // =========================================================
-async function fetchOverviewSensorData() {
-  try {
-    const res = await fetch(`${OV_API_BASE}/latest`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    const raw = data.raw || {};
+function renderOverviewSensorData({ raw = {} }) {
+  function display(id, reading, decimals, unit) {
+    const element = document.getElementById(id);
+    if (!element) return;
+    const number = typeof reading === 'string' && reading.trim() ? Number(reading) : reading;
+    element.textContent = Number.isFinite(number) ? `${number.toFixed(decimals)}${unit}` : '—';
+  }
 
-    const tempEl  = document.getElementById('ovTempValue');
-    const airEl   = document.getElementById('ovAirValue');
-    const soilEl  = document.getElementById('ovSoilValue');
-    const lightEl = document.getElementById('ovLightValue');
+  display('ovTempValue', raw.temperature ?? raw.air_temperature_c ?? raw.air_temperature, 1, '°C');
+  display('ovAirValue', raw.relativeHumidity ?? raw.air_humidity_pct ?? raw.air_humidity, 1, '%');
+  display('ovSoilValue', raw.soilMoisture ?? raw.soil_moisture_pct ?? raw.soil_moisture, 1, '%');
+  display('ovLightValue', raw.lightLux ?? raw.light_lux ?? raw.light_intensity, 0, ' lux');
+}
 
-    if (tempEl && raw.air_temperature != null) {
-      tempEl.textContent = `${Number(raw.air_temperature).toFixed(1)}°C`;
+async function fetchOverviewDeviceActivities(fieldId) {
+  const activities = [];
+  const seenIds = new Set();
+  for (let page = 0; ; page++) {
+    const items = await fetchDeviceActivityPage(fieldId, { page, size: OV_ACTIVITY_PAGE_SIZE });
+    for (const activity of items) {
+      if (activity.id && seenIds.has(activity.id)) continue;
+      seenIds.add(activity.id);
+      activities.push(activity);
     }
-    if (airEl && raw.air_humidity != null) {
-      airEl.textContent = `${Number(raw.air_humidity).toFixed(1)}%`;
-    }
-    if (soilEl && raw.soil_moisture != null) {
-      soilEl.textContent = `${Number(raw.soil_moisture).toFixed(1)}%`;
-    } else if (soilEl) {
-      soilEl.textContent = '—%'; // Không có dữ liệu độ ẩm đất
-    }
-    if (lightEl && raw.light_intensity != null) {
-      lightEl.textContent = `${Math.round(raw.light_intensity)} lux`;
-    }
-
-    console.info('[Overview] Cập nhật cảm biến:', raw);
-  } catch (err) {
-    console.warn('[Overview] Không thể tải dữ liệu cảm biến:', err.message);
-    // Giữ nguyên giá trị mặc định — không hiển thị lỗi để không phá vỡ UI
+    // Một phiên có thể bắt đầu trước 24 giờ qua và vẫn chạy trong khoảng biểu đồ.
+    if (items.length < OV_ACTIVITY_PAGE_SIZE) return activities;
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  const state = getAppState();
-  const pumpToggle = document.getElementById('ovPumpToggle');
-  const pumpLabel = document.getElementById('ovPumpLabel');
-  const fanToggle = document.getElementById('ovFanToggle');
-  const fanLabel = document.getElementById('ovFanLabel');
+function summarizeDeviceActivities(activities, now) {
+  const rangeStart = now - OV_ACTIVITY_DAY_MS;
+  const todayStart = Math.floor((now + OV_VIETNAM_OFFSET_MS) / OV_ACTIVITY_DAY_MS)
+    * OV_ACTIVITY_DAY_MS - OV_VIETNAM_OFFSET_MS;
+  const totals = {
+    PUMP: { sessions: [], todayMinutes: 0, todayRuns: 0, isRunning: false },
+    FAN: { sessions: [], todayMinutes: 0, todayRuns: 0, isRunning: false }
+  };
 
-  function syncUI() {
-    const s = getAppState();
-    pumpToggle.checked = s.pumpOn;
-    pumpLabel.textContent = s.pumpOn ? 'BẬT' : 'TẮT';
-    pumpLabel.style.color = s.pumpOn ? '#16a34a' : '#64748b';
+  for (const { deviceType, state, startTime, endTime, durationSeconds } of activities) {
+    if (deviceType !== 'PUMP' && deviceType !== 'FAN') continue;
+    if (state !== 'finished' && state !== 'running') continue;
 
-    fanToggle.checked = s.fanOn;
-    fanLabel.textContent = s.fanOn ? 'BẬT' : 'TẮT';
-    fanLabel.style.color = s.fanOn ? '#16a34a' : '#64748b';
-    const pBadge = document.getElementById('ovPumpStatusBadge');
-    if (pBadge) {
-      pBadge.textContent = s.pumpOn ? 'ĐANG BẬT' : 'ĐANG TẮT';
-      pBadge.style.color = s.pumpOn ? '#16a34a' : '#64748b';
-      pBadge.style.background = s.pumpOn ? 'rgba(34,197,94,0.12)' : '#f1f5f9';
+    const device = totals[deviceType];
+    if (state === 'running') device.isRunning = true;
+
+    const start = Date.parse(startTime);
+    const recordedEnd = Date.parse(endTime);
+    const fallbackEnd = state === 'running' ? now : start + durationSeconds * 1000;
+    const end = Math.min(now, Number.isFinite(recordedEnd) ? recordedEnd : fallbackEnd);
+    if (!(end > start)) continue;
+
+    const todayOverlap = end - Math.max(start, todayStart);
+    if (todayOverlap > 0) {
+      device.todayMinutes += todayOverlap / 60_000;
+      device.todayRuns++;
     }
 
-    const fBadge = document.getElementById('ovFanStatusBadge');
-    if (fBadge) {
-      fBadge.textContent = s.fanOn ? 'ĐANG BẬT' : 'ĐANG TẮT';
-      fBadge.style.color = s.fanOn ? '#16a34a' : '#64748b';
-      fBadge.style.background = s.fanOn ? 'rgba(34,197,94,0.12)' : '#f1f5f9';
+    const visibleStart = Math.max(start, rangeStart);
+    if (end > visibleStart) {
+      device.sessions.push({ x: visibleStart, y: (end - visibleStart) / 60_000, start });
     }
   }
 
-  syncUI();
+  return { rangeStart, now, totals };
+}
 
-  pumpToggle.addEventListener('change', (e) => {
-    const s = getAppState();
-    s.pumpOn = e.target.checked;
-    saveAppState(s);
-    addActivityLog('Máy bơm', s.pumpOn ? `Bật bơm (${s.pumpRunSec}s)` : 'Tắt bơm', 'Thành công');
-    syncUI();
-    showToast(s.pumpOn ? 'Đã bật Máy bơm nước' : 'Đã tắt Máy bơm nước');
-  });
+function groupActivityBars(pumpSessions, fanSessions, rangeStart, now, chartWidth) {
+  // Dành khoảng trống cho trục dọc và hai cột khi cùng có hoạt động.
+  const plotWidth = Math.max(14, chartWidth - 80);
+  const minimumGap = 14 * (now - rangeStart) / plotWidth;
+  const sessions = [
+    ...pumpSessions.map(session => ({ ...session, device: 'pump' })),
+    ...fanSessions.map(session => ({ ...session, device: 'fan' }))
+  ].sort((first, second) => first.x - second.x);
+  const pump = [];
+  const fan = [];
+  let group;
 
-  fanToggle.addEventListener('change', (e) => {
-    const s = getAppState();
-    s.fanOn = e.target.checked;
-    saveAppState(s);
-    addActivityLog('Quạt', s.fanOn ? `Bật quạt (${s.fanRunMin}p)` : 'Tắt quạt', 'Thành công');
-    syncUI();
-    showToast(s.fanOn ? 'Đã bật Quạt thông gió' : 'Đã tắt Quạt thông gió');
-  });
+  for (const session of sessions) {
+    if (!group || session.x - group.x >= minimumGap) {
+      const emptyBar = { x: session.x, y: null, runs: 0 };
+      group = { x: session.x, pump: { ...emptyBar }, fan: { ...emptyBar } };
+      pump.push(group.pump);
+      fan.push(group.fan);
+    }
+
+    const bar = group[session.device];
+    bar.y = (bar.y ?? 0) + session.y;
+    bar.runs++;
+    bar.firstStart = Math.min(bar.firstStart ?? session.start, session.start);
+    bar.lastStart = Math.max(bar.lastStart ?? session.start, session.start);
+  }
+
+  return { pump, fan };
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const pumpStatuses = document.querySelectorAll('[data-device-status="pump"]');
+  const fanStatuses = document.querySelectorAll('[data-device-status="fan"]');
+
+  function updateDeviceStatus(badges, isOn) {
+    const label = isOn == null ? 'CHƯA RÕ' : isOn ? 'ĐANG BẬT' : 'ĐANG TẮT';
+    for (const badge of badges) {
+      if (badge.textContent !== label) badge.textContent = label;
+      badge.classList.toggle('badge-green', Boolean(isOn));
+    }
+  }
 
   // ================= DEVICE ACTIVITY CHART (BƠM & QUẠT) =================
   let deviceChartInstance = null;
+  let chartSessions;
   const canvasActivity = document.getElementById('deviceActivityChart');
+  const chartContainer = document.getElementById('ovDeviceActivityChartContainer');
+  const activityMessage = document.getElementById('ovDeviceActivityMessage');
+  const pumpSummary = document.getElementById('ovPumpRunSummary');
+  const fanSummary = document.getElementById('ovFanRunSummary');
 
-  function renderDeviceActivityChart(pumpData, fanData) {
-    if (!canvasActivity || !window.Chart) return;
-    const ctx = canvasActivity.getContext('2d');
-    const hours = ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00'];
-
+  function renderDeviceActivityChart(rangeStart, now, pumpData, fanData) {
+    chartSessions = { rangeStart, now, pumpData, fanData };
     if (deviceChartInstance) {
-      deviceChartInstance.destroy();
+      deviceChartInstance.options.scales.x.min = rangeStart;
+      deviceChartInstance.options.scales.x.max = now;
+      deviceChartInstance.update('none');
+      return;
     }
 
-    deviceChartInstance = new Chart(ctx, {
+    deviceChartInstance = new Chart(canvasActivity, {
       type: 'bar',
       data: {
-        labels: hours,
         datasets: [
           {
-            label: 'Máy bơm nước (phút)',
-            data: pumpData,
+            label: 'Máy bơm nước',
+            data: [],
             backgroundColor: '#1890ff',
-            hoverBackgroundColor: '#096dd9',
-            borderRadius: 4,
-            barPercentage: 0.6,
-            categoryPercentage: 0.7
+            hoverBackgroundColor: '#096dd9'
           },
           {
-            label: 'Quạt thông gió (phút)',
-            data: fanData,
+            label: 'Quạt thông gió',
+            data: [],
             backgroundColor: '#fa8c16',
-            hoverBackgroundColor: '#d46b08',
-            borderRadius: 4,
-            barPercentage: 0.6,
-            categoryPercentage: 0.7
+            hoverBackgroundColor: '#d46b08'
           }
         ]
       },
+      plugins: [{
+        id: 'groupActivityBars',
+        beforeUpdate(chart) {
+          const { rangeStart, now, pumpData, fanData } = chartSessions;
+          const { pump, fan } = groupActivityBars(pumpData, fanData, rangeStart, now, chart.width);
+          const range = now - rangeStart;
+          let smallestGap = range / (OV_ACTIVITY_TICK_COUNT - 1);
+          for (let index = 1; index < pump.length; index++) {
+            smallestGap = Math.min(smallestGap, pump[index].x - pump[index - 1].x);
+          }
+          // Giới hạn cả khoảng cách giữa hai cột khi các nhóm nằm xa nhau.
+          const gapPixels = smallestGap / range * chart.width;
+          const categoryPercentage = Math.min(0.8, 18 / gapPixels);
+          Object.assign(chart.data.datasets[0], { data: pump, categoryPercentage });
+          Object.assign(chart.data.datasets[1], { data: fan, categoryPercentage });
+        }
+      }],
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        datasets: {
+          bar: {
+            maxBarThickness: 8,
+            minBarLength: 2,
+            borderRadius: 2,
+            skipNull: true,
+            clip: { left: 10, right: 10, top: 0, bottom: 0 }
+          }
+        },
+        layout: {
+          padding: { right: 10 }
+        },
         interaction: {
           mode: 'index',
+          axis: 'x',
           intersect: false
         },
         plugins: {
@@ -149,20 +217,29 @@ document.addEventListener('DOMContentLoaded', () => {
             padding: 10,
             boxPadding: 4,
             usePointStyle: true,
+            filter: item => item.raw.y !== null,
             callbacks: {
-              label: (context) => ` ${context.dataset.label}: ${context.parsed.y} phút`
+              title: () => '',
+              label: ({ dataset, parsed, raw }) => {
+                const runs = raw.runs > 1 ? ` (${raw.runs} phiên)` : '';
+                return ` ${dataset.label}: ${OV_ACTIVITY_MINUTE_FORMAT.format(parsed.y)} phút${runs}`;
+              },
+              afterLabel: ({ raw }) => {
+                const first = OV_ACTIVITY_SESSION_FORMAT.format(raw.firstStart);
+                if (raw.firstStart === raw.lastStart) return first;
+                return first + ' – ' + OV_ACTIVITY_SESSION_FORMAT.format(raw.lastStart);
+              }
             }
           }
         },
         scales: {
           y: {
             beginAtZero: true,
-            max: 60,
             ticks: {
-              stepSize: 15,
               color: '#64748b',
+              padding: 12,
               font: { size: 11 },
-              callback: (val) => `${val}p`
+              callback: (val) => `${OV_ACTIVITY_MINUTE_FORMAT.format(val)}p`
             },
             grid: {
               color: '#f1f5f9',
@@ -171,40 +248,89 @@ document.addEventListener('DOMContentLoaded', () => {
             }
           },
           x: {
+            type: 'linear',
+            offset: false,
+            min: rangeStart,
+            max: now,
             grid: {
               display: false,
               drawBorder: false
             },
             ticks: {
               color: '#64748b',
+              count: OV_ACTIVITY_TICK_COUNT,
+              autoSkip: false,
+              callback: value => OV_ACTIVITY_TIME_FORMAT.format(value),
               font: { size: 11.5 }
             }
           }
         }
       }
     });
+  }
 
-    // Cập nhật tổng thời lượng chạy hôm nay
-    const totalPump = pumpData.reduce((a, b) => a + b, 0);
-    const pumpRuns = pumpData.filter(v => v > 0).length;
-    const totalFan = fanData.reduce((a, b) => a + b, 0);
-    const fanRuns = fanData.filter(v => v > 0).length;
+  function showActivityMessage(message) {
+    activityMessage.textContent = message;
+    activityMessage.hidden = message === '';
+  }
 
-    const pumpSumEl = document.getElementById('ovPumpRunSummary');
-    if (pumpSumEl) {
-      pumpSumEl.innerHTML = `${totalPump} phút <span style="font-size:12px; font-weight:400; color:#64748b;">(${pumpRuns} lần)</span>`;
+  function clearDeviceActivity(message) {
+    deviceChartInstance?.destroy();
+    deviceChartInstance = null;
+    chartContainer.hidden = true;
+    pumpSummary.textContent = '—';
+    fanSummary.textContent = '—';
+    updateDeviceStatus(pumpStatuses, null);
+    updateDeviceStatus(fanStatuses, null);
+    showActivityMessage(message);
+  }
+
+  function updateDeviceActivitySummary(element, { todayMinutes, todayRuns }) {
+    const minutes = OV_ACTIVITY_MINUTE_FORMAT.format(todayMinutes);
+    element.innerHTML = `${minutes} phút <span style="font-size:12px; font-weight:400; color:#64748b;">(${todayRuns} lần)</span>`;
+  }
+
+  async function loadDeviceActivityChart() {
+    const fieldId = getDeviceActivityFieldId();
+    if (!fieldId) {
+      clearDeviceActivity('Nhà kính này chưa được cấu hình mã khu vực.');
+      return false;
     }
 
-    const fanSumEl = document.getElementById('ovFanRunSummary');
-    if (fanSumEl) {
-      fanSumEl.innerHTML = `${totalFan} phút <span style="font-size:12px; font-weight:400; color:#64748b;">(${fanRuns} lần)</span>`;
+    try {
+      const activities = await fetchOverviewDeviceActivities(fieldId);
+      const { rangeStart, now, totals: { PUMP: pump, FAN: fan } } = summarizeDeviceActivities(activities, Date.now());
+      updateDeviceStatus(pumpStatuses, pump.isRunning);
+      updateDeviceStatus(fanStatuses, fan.isRunning);
+      updateDeviceActivitySummary(pumpSummary, pump);
+      updateDeviceActivitySummary(fanSummary, fan);
+
+      if (!window.Chart) {
+        showActivityMessage('Không thể hiển thị biểu đồ hoạt động thiết bị.');
+        return false;
+      }
+
+      chartContainer.hidden = false;
+      renderDeviceActivityChart(rangeStart, now, pump.sessions, fan.sessions);
+      const hasActivity = pump.sessions.length > 0 || fan.sessions.length > 0;
+      showActivityMessage(hasActivity ? '' : 'Chưa có hoạt động thiết bị trong 24 giờ qua.');
+      return true;
+    } catch (err) {
+      console.warn('[Overview] Không thể tải hoạt động thiết bị:', err.message);
+      clearDeviceActivity('Không thể tải dữ liệu hoạt động thiết bị.');
+      return false;
     }
   }
 
-  // Khởi tạo dữ liệu hoạt động ban đầu
-  const initialPumpData = [0, 0, 15, 20, 10, 0, 15, 0];
-  const initialFanData = [0, 0, 20, 35, 45, 30, 10, 0];
-  renderDeviceActivityChart(initialPumpData, initialFanData);
+  renderOverviewSensorData({});
+  subscribeLatestTelemetry(renderOverviewSensorData);
+
+  let overviewRequest = null;
+  function refreshOverviewData() {
+    overviewRequest ??= loadDeviceActivityChart()
+      .finally(() => { overviewRequest = null; });
+    return overviewRequest;
+  }
 
   // ================= NÚT LÀM MỚI (REFRESH) =================
   const refreshBtn = document.getElementById('refreshOverviewBtn');
@@ -213,23 +339,19 @@ document.addEventListener('DOMContentLoaded', () => {
       refreshBtn.disabled = true;
       refreshBtn.querySelector('span').textContent = 'Đang tải...';
 
-      await fetchOverviewSensorData();
+      const activityLoaded = await refreshOverviewData();
 
-      // Cập nhật lại thời lượng hoạt động thiết bị (giữ dữ liệu hiện có)
-      const newPumpData = [0, 0, 15, 20, 10, 0, 15, 5];
-      const newFanData = [0, 0, 20, 35, 45, 30, 15, 0];
-      renderDeviceActivityChart(newPumpData, newFanData);
-
-      syncUI();
       refreshBtn.disabled = false;
       refreshBtn.querySelector('span').textContent = 'Làm mới';
-      showToast('Đã làm mới dữ liệu tổng quan');
+      if (activityLoaded) showToast('Đã cập nhật dữ liệu hoạt động thiết bị');
     });
   }
 
-  // Tải dữ liệu cảm biến ngay khi trang mở
-  fetchOverviewSensorData();
-
-  // Tự động làm mới mỗi 60 giây
-  setInterval(fetchOverviewSensorData, 60_000);
+  refreshOverviewData();
+  setInterval(() => {
+    if (!document.hidden) refreshOverviewData();
+  }, OV_ACTIVITY_REFRESH_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshOverviewData();
+  });
 });

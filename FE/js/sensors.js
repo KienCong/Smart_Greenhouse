@@ -6,11 +6,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const API_BASE_URL = 'http://localhost:8080/api/telemetry';
 
   // Mapping key backend (raw map) → key frontend
+  // const SENSOR_KEY_MAP = {
+  //   temp:  'air_temperature',
+  //   air:   'air_humidity',
+  //   soil:  'soil_moisture',
+  //   light: 'light_intensity'
+  // };
+
   const SENSOR_KEY_MAP = {
-    temp:  'air_temperature',
-    air:   'air_humidity',
-    soil:  'soil_moisture',
-    light: 'light_intensity'
+    temp:  'temperature',
+    air:   'relativeHumidity',
+    soil:  'soilMoisture',
+    light: 'lightLux'
   };
 
   // Bảng màu chuẩn quy ước theo cảm biến
@@ -166,19 +173,17 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   // CẬP NHẬT THỐNG KÊ từ Summary API
   // =========================================================
-  function updateStatsFromSummary(typeKey, stats, currentVal) {
+  function updateStatsFromSummary(typeKey, stats) {
     const unit = SENSOR_THEMES[typeKey].unit;
     const round1 = v => v != null ? parseFloat(v.toFixed(1)) : '—';
 
     const elMin = document.getElementById(`${typeKey}Min`);
     const elMax = document.getElementById(`${typeKey}Max`);
     const elAvg = document.getElementById(`${typeKey}Avg`);
-    const elCur = document.getElementById(`${typeKey}Current`);
 
     if (elMin) elMin.textContent = stats ? `${round1(stats.min)} ${unit}` : '—';
     if (elMax) elMax.textContent = stats ? `${round1(stats.max)} ${unit}` : '—';
     if (elAvg) elAvg.textContent = stats ? `${round1(stats.average)} ${unit}` : '—';
-    if (elCur && currentVal != null) elCur.textContent = parseFloat(currentVal.toFixed(1));
   }
 
   // =========================================================
@@ -226,15 +231,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // =========================================================
-  // FETCH: Lấy giá trị mới nhất (toàn bộ hệ thống)
-  // =========================================================
-  async function fetchLatest() {
-    const res = await fetch(`${API_BASE_URL}/latest`);
-    if (!res.ok) throw new Error(`Latest API lỗi: ${res.status}`);
-    return res.json();
-  }
-
-  // =========================================================
   // XỬ LÝ DỮ LIỆU CHART: ChartPoint[] → { labels, temp, air, soil, light }
   // =========================================================
   function parseChartPoints(points, rangeKey) {
@@ -276,19 +272,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // Cập nhật Summary (Min / Max / Avg)
       const stats = summaryData.statistics || {};
-      const lastIdx = (arr) => arr.filter(v => v != null).at(-1) ?? null;
 
-      updateStatsFromSummary('temp',  stats[SENSOR_KEY_MAP.temp],  lastIdx(parsed.temp));
-      updateStatsFromSummary('air',   stats[SENSOR_KEY_MAP.air],   lastIdx(parsed.air));
-      updateStatsFromSummary('soil',  stats[SENSOR_KEY_MAP.soil],  lastIdx(parsed.soil));
-      updateStatsFromSummary('light', stats[SENSOR_KEY_MAP.light], lastIdx(parsed.light));
+      updateStatsFromSummary('temp',  stats[SENSOR_KEY_MAP.temp]);
+      updateStatsFromSummary('air',   stats[SENSOR_KEY_MAP.air]);
+      updateStatsFromSummary('soil',  stats[SENSOR_KEY_MAP.soil]);
+      updateStatsFromSummary('light', stats[SENSOR_KEY_MAP.light]);
 
-      // Cập nhật thời gian làm mới
-      const nowStr = formatUpdateTime(new Date());
-      ['temp', 'air', 'soil', 'light'].forEach(k => {
-        const tEl = document.getElementById(`${k}Time`);
-        if (tEl) tEl.textContent = nowStr;
-      });
 
     } catch (err) {
       console.error('[Sensors] Lỗi tải dữ liệu từ API:', err);
@@ -306,28 +295,19 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   // LOAD CURRENT VALUE từ /latest API
   // =========================================================
-  async function loadLatestValues() {
-    try {
-      const latest = await fetchLatest();
-      const raw = latest.raw || {};
-      const nowStr = formatUpdateTime(new Date());
-
-      const mapping = [
-        { key: 'temp',  apiKey: SENSOR_KEY_MAP.temp },
-        { key: 'air',   apiKey: SENSOR_KEY_MAP.air },
-        { key: 'soil',  apiKey: SENSOR_KEY_MAP.soil },
-        { key: 'light', apiKey: SENSOR_KEY_MAP.light }
-      ];
-
-      mapping.forEach(({ key, apiKey }) => {
-        const val = raw[apiKey];
-        const elCur = document.getElementById(`${key}Current`);
-        const tEl   = document.getElementById(`${key}Time`);
-        if (elCur && val != null) elCur.textContent = parseFloat(Number(val).toFixed(1));
-        if (tEl) tEl.textContent = nowStr;
-      });
-    } catch (err) {
-      console.warn('[Sensors] Không lấy được giá trị mới nhất:', err);
+  function renderLatestValues({ raw = {}, measuredAt }) {
+    const values = {
+      temp: raw.air_temperature_c ?? raw.air_temperature ?? raw.temperature,
+      air: raw.air_humidity_pct ?? raw.air_humidity ?? raw.relativeHumidity,
+      soil: raw.soil_moisture_pct ?? raw.soil_moisture ?? raw.soilMoisture,
+      light: raw.light_lux ?? raw.light_intensity ?? raw.lightLux
+    };
+    for (const [key, value] of Object.entries(values)) {
+      const current = document.getElementById(`${key}Current`);
+      const time = document.getElementById(`${key}Time`);
+      if (current) current.textContent = value != null && Number.isFinite(Number(value))
+        ? Number(Number(value).toFixed(1)) : '—';
+      if (time) time.textContent = measuredAt ? formatUpdateTime(measuredAt) : '—';
     }
   }
 
@@ -351,19 +331,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const fieldId = getFieldId();
     if (!fieldId) {
       // Không có fieldId → chỉ thử lấy latest (không cần fieldId)
-      await loadLatestValues();
       showToast('⚠️ Chưa cấu hình Field ID cho vườn. Hiển thị giá trị mới nhất.');
       return;
     }
 
-    // Tải đồng thời: giá trị hiện tại + chart theo range
-    await Promise.all([
-      loadLatestValues(),
-      loadChartsFromAPI(fieldId, currentRange)
-    ]);
+    await loadChartsFromAPI(fieldId, currentRange);
   }
 
   // Khởi chạy lần đầu
+  renderLatestValues({});
+  subscribeLatestTelemetry(renderLatestValues);
   initSensorsPage();
 
   // =========================================================
@@ -435,17 +412,11 @@ document.addEventListener('DOMContentLoaded', () => {
       renderSensorChart('chartLight', 'light', parsed.labels, parsed.light);
 
       const stats  = summaryData.statistics || {};
-      const lastOf = arr => arr.filter(v => v != null).at(-1) ?? null;
-      updateStatsFromSummary('temp',  stats[SENSOR_KEY_MAP.temp],  lastOf(parsed.temp));
-      updateStatsFromSummary('air',   stats[SENSOR_KEY_MAP.air],   lastOf(parsed.air));
-      updateStatsFromSummary('soil',  stats[SENSOR_KEY_MAP.soil],  lastOf(parsed.soil));
-      updateStatsFromSummary('light', stats[SENSOR_KEY_MAP.light], lastOf(parsed.light));
+      updateStatsFromSummary('temp',  stats[SENSOR_KEY_MAP.temp]);
+      updateStatsFromSummary('air',   stats[SENSOR_KEY_MAP.air]);
+      updateStatsFromSummary('soil',  stats[SENSOR_KEY_MAP.soil]);
+      updateStatsFromSummary('light', stats[SENSOR_KEY_MAP.light]);
 
-      const nowStr = formatUpdateTime(new Date());
-      ['temp', 'air', 'soil', 'light'].forEach(k => {
-        const tEl = document.getElementById(`${k}Time`);
-        if (tEl) tEl.textContent = nowStr;
-      });
 
       showToast(`Đã tải dữ liệu từ ${fromVal} đến ${toVal}`);
     } catch (err) {
