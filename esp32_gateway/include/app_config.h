@@ -17,10 +17,12 @@
 #define GATEWAY_ID      "gateway01"
 
 // Pump
-#define PUMP_PIN       D1
+#define PUMP_EN       D1
+#define PUMP_DIR        D3
 
 // Fan
-#define FAN_PIN        D2
+#define FAN_EN        D2
+#define FAN_DIR        D4
 
 #define ACTIVE_HIGH 1
 

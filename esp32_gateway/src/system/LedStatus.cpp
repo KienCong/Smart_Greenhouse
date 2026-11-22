@@ -2,11 +2,16 @@
 #include "app_config.h"
 
 void LedStatus::begin() {
-    pinMode(PUMP_PIN, OUTPUT);
-    turnOff(PUMP_PIN);
+    pinMode(PUMP_EN, OUTPUT);
+    turnOff(PUMP_EN);
 
-    pinMode(FAN_PIN, OUTPUT);
-    turnOff(FAN_PIN);
+    pinMode(FAN_EN, OUTPUT);
+    turnOff(FAN_EN);
+
+    pinMode(PUMP_DIR, OUTPUT);
+    digitalWrite(PUMP_DIR, HIGH);
+    pinMode(FAN_DIR, OUTPUT);
+    digitalWrite(FAN_DIR, HIGH);
 }
 
 void LedStatus::turnOn(unsigned int pin) {
