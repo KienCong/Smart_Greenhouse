@@ -41,6 +41,16 @@
   margin-top: 20px;
 }
 
+.manual-schedule-form {
+  margin-top: 16px;
+}
+
+.manual-schedule-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .btn-lg {
   padding: 12px 20px;
   font-size: 14.5px;
