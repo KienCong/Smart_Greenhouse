@@ -10,18 +10,18 @@ void CommandDispatcher::dispatch(
 
     if (deviceId == "PUMP_01") {
         if (action == "ON") {
-            LedStatus::turnOn(PUMP_PIN);
+            LedStatus::turnOn(PUMP_EN);
         } else if (action == "OFF") {
-            LedStatus::turnOff(PUMP_PIN);
+            LedStatus::turnOff(PUMP_EN);
         } else {
             Serial.println("[COMMAND] Invalid action");
         }
     }
     else if (deviceId == "FAN_01") {
         if (action == "ON") {
-            LedStatus::turnOn(FAN_PIN);
+            LedStatus::turnOn(FAN_EN);
         } else if (action == "OFF") {
-            LedStatus::turnOff(FAN_PIN);
+            LedStatus::turnOff(FAN_EN);
         } else {
             Serial.println("[COMMAND] Invalid action");
         }

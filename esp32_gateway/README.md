@@ -50,8 +50,10 @@ Mở file [`include/app_config.h`](include/app_config.h) và cập nhật các t
 #define MQTT_TOPIC_PREFIX "greenhouse"
 
 // 4. Cấu hình phần cứng
-#define PUMP_PIN        D1                       // GPIO5 trên NodeMCU
-#define FAN_PIN         D2                       // GPIO4 trên NodeMCU
+#define PUMP_EN        D1                       // GPIO5 trên NodeMCU
+#define PUMP_DIR        D5                       // GPIO14 trên NodeMCU
+#define FAN_EN         D2                       // GPIO4 trên NodeMCU
+#define FAN_DIR        D6                       // GPIO12 trên NodeMCU
 #define ACTIVE_HIGH     1                        // 1: Mức HIGH bật, 0: Mức LOW bật
 ```
 
