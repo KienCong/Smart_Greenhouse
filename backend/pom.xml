@@ -47,6 +47,7 @@
         <module>device-service</module>
         <module>telemetry-service</module>
         <module>automation-service</module>
+        <module>rule-service</module>
         <module>alert-service</module>
     </modules>
 

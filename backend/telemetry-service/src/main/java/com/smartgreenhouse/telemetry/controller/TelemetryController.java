@@ -19,14 +19,6 @@ public class TelemetryController {
         this.telemetryService = telemetryService;
     }
 
-    // GET /api/telemetry/latest
-    @GetMapping("/latest")
-    public TelemetryResponse getLatest() {
-
-        return telemetryService.getLatest();
-    }
-
-
     // GET /api/telemetry/fields/{fieldId}/latest
     @GetMapping("/fields/{fieldId}/latest")
     public TelemetryResponse getLatestByField(

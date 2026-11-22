@@ -17,6 +17,8 @@ SERVICES=(
     # "device-service"
     "telemetry-service"
     "automation-service"
+    "rule-service"
+    "ai-service"
     # "alert-service"
     "api-gateway"
 )
@@ -61,8 +63,16 @@ start_all() {
         # Subshell để không đổi thư mục của script
         (
             cd "$PROJECT_DIR/$SERVICE" || exit 1
-            exec "$MVN" spring-boot:run > "$PROJECT_DIR/$SERVICE.log" 2>&1
-        ) &
+            if [ "$SERVICE" = "ai-service" ]; then
+                if [ -x .venv/bin/python ]; then
+                    exec .venv/bin/python -u worker.py
+                fi
+                exec python3 -u worker.py
+            fi
+            # Biên dịch lại để tránh dùng class còn sót từ JDK khác.
+            rm -rf -- target/classes target/test-classes || exit 1
+            exec "$MVN" spring-boot:run
+        ) > "$PROJECT_DIR/$SERVICE.log" 2>&1 &
         echo $! > "$PID_DIR/$SERVICE.pid"
 
         sleep "$WAIT_SECONDS"
