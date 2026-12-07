@@ -62,6 +62,13 @@
   font-family: inherit;
 }
 
+.sensor-quality-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 .sensor-history-list {
   display: flex;
   flex-direction: column;
@@ -138,6 +145,12 @@
   font-size: 14px;
   font-weight: 500;
   color: #64748b;
+}
+
+.sensor-card-quality {
+  align-self: center;
+  margin-left: 6px;
+  letter-spacing: normal;
 }
 
 /* Summary stats bar (Min, Max, Avg) */

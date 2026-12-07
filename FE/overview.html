@@ -51,10 +51,12 @@
           </div>
           <div class="metric-info">
             <div class="metric-label">Nhiệt độ không khí</div>
-            <div class="metric-value" id="ovTempValue">28.4°C</div>
+            <div class="metric-reading">
+              <div class="metric-value" id="ovTempValue">—</div>
+              <span class="badge badge-neutral metric-quality" id="ovTempQuality">—</span>
+            </div>
             <div class="metric-delta">
-              <span class="delta-up-red">↑ 0.6°C</span>
-              <span class="delta-note">(so với hôm qua)</span>
+              <span class="delta-value" id="ovTempDelta">—</span>
             </div>
           </div>
         </div>
@@ -67,10 +69,12 @@
           </div>
           <div class="metric-info">
             <div class="metric-label">Độ ẩm không khí</div>
-            <div class="metric-value" id="ovAirValue">72.3%</div>
+            <div class="metric-reading">
+              <div class="metric-value" id="ovAirValue">—</div>
+              <span class="badge badge-neutral metric-quality" id="ovAirQuality">—</span>
+            </div>
             <div class="metric-delta">
-              <span class="delta-up-green">↑ 2.1%</span>
-              <span class="delta-note">(so với hôm qua)</span>
+              <span class="delta-value" id="ovAirDelta">—</span>
             </div>
           </div>
         </div>
@@ -83,10 +87,12 @@
           </div>
           <div class="metric-info">
             <div class="metric-label">Độ ẩm đất</div>
-            <div class="metric-value" id="ovSoilValue">42.7%</div>
+            <div class="metric-reading">
+              <div class="metric-value" id="ovSoilValue">—</div>
+              <span class="badge badge-neutral metric-quality" id="ovSoilQuality">—</span>
+            </div>
             <div class="metric-delta">
-              <span class="delta-down-red">↓ 3.5%</span>
-              <span class="delta-note">(so với hôm qua)</span>
+              <span class="delta-value" id="ovSoilDelta">—</span>
             </div>
           </div>
         </div>
@@ -102,20 +108,21 @@
           </div>
           <div class="metric-info">
             <div class="metric-label">Cường độ ánh sáng</div>
-            <div class="metric-value" id="ovLightValue">562 lux</div>
+            <div class="metric-reading">
+              <div class="metric-value" id="ovLightValue">—</div>
+              <span class="badge badge-neutral metric-quality" id="ovLightQuality">—</span>
+            </div>
             <div class="metric-delta">
-              <span class="delta-up-green">↑ 12.4%</span>
-              <span class="delta-note">(so với hôm qua)</span>
+              <span class="delta-value" id="ovLightDelta">—</span>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Chart & Device Status -->
-      <section class="overview-grid">
+      <section aria-labelledby="deviceActivityTitle">
         <div class="card">
           <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
-            <h2 class="card-title" style="margin-bottom:0;">Theo dõi hoạt động thiết bị (24h qua)</h2>
+            <h2 class="card-title" id="deviceActivityTitle" style="margin-bottom:0;">Theo dõi hoạt động thiết bị (24h qua)</h2>
             <div style="display:flex; align-items:center; gap:14px; font-size:12.5px; color:#475569;">
               <span style="display:inline-flex; align-items:center; gap:6px;">
                 <span style="width:10px; height:10px; border-radius:2px; background:#1890ff; display:inline-block;"></span>
@@ -137,10 +144,10 @@
                 </div>
                 <div>
                   <div style="font-size:12px; color:#64748b;">Thời lượng bơm hôm nay</div>
-                  <div style="font-size:15px; font-weight:700; color:#0f172a;" id="ovPumpRunSummary">60 phút <span style="font-size:12px; font-weight:400; color:#64748b;">(4 lần)</span></div>
+                  <div style="font-size:15px; font-weight:700; color:#0f172a;" id="ovPumpRunSummary">—</div>
                 </div>
               </div>
-              <span id="ovPumpStatusBadge" style="font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:12px; background:#f1f5f9; color:#64748b;">TẮT</span>
+              <span class="badge overview-device-state" data-device-status="pump" role="status">ĐANG TẢI</span>
             </div>
 
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between;">
@@ -150,123 +157,16 @@
                 </div>
                 <div>
                   <div style="font-size:12px; color:#64748b;">Thời lượng quạt hôm nay</div>
-                  <div style="font-size:15px; font-weight:700; color:#0f172a;" id="ovFanRunSummary">140 phút <span style="font-size:12px; font-weight:400; color:#64748b;">(5 lần)</span></div>
+                  <div style="font-size:15px; font-weight:700; color:#0f172a;" id="ovFanRunSummary">—</div>
                 </div>
               </div>
-              <span id="ovFanStatusBadge" style="font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:12px; background:#f1f5f9; color:#64748b;">TẮT</span>
+              <span class="badge overview-device-state" data-device-status="fan" role="status">ĐANG TẢI</span>
             </div>
           </div>
 
-          <div class="chart-container" style="height:210px;">
+          <p id="ovDeviceActivityMessage" role="status" style="font-size:13px; color:#64748b; margin-bottom:12px;">Đang tải dữ liệu hoạt động thiết bị…</p>
+          <div class="chart-container" id="ovDeviceActivityChartContainer" style="height:210px;" hidden>
             <canvas id="deviceActivityChart"></canvas>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2 class="card-title">Trạng thái thiết bị</h2>
-          <div class="device-list">
-            <div class="device-row">
-              <div class="device-row-left">
-                <div class="device-icon-box" style="background:#eff6ff; color:#2563eb;">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-                  </svg>
-                </div>
-                <span class="device-name">Máy bơm</span>
-              </div>
-              <div class="device-row-right">
-                <span id="ovPumpLabel">TẮT</span>
-                <label class="switch">
-                  <input type="checkbox" id="ovPumpToggle">
-                  <span class="slider"></span>
-                </label>
-              </div>
-            </div>
-
-            <div class="device-row">
-              <div class="device-row-left">
-                <div class="device-icon-box" style="background:#eff6ff; color:#2563eb;">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                    <path
-                      d="M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm.5-9C9 2 8 5 9.5 8c.6 1.2 1.2 2 1.5 2.5-.8-.2-2-.5-3.5-1.5C4.5 7 2 9 2 12.5 2 15 5 16 8 14.5c1.2-.6 2-1.2 2.5-1.5-.2.8-.5 2-1.5 3.5C7 19.5 9 22 12.5 22c2.5 0 3.5-3 2-6-.6-1.2-1.2-2-1.5-2.5.8.2 2 .5 3.5 1.5 3 2 5.5 0 5.5-3.5 0-2.5-3-3.5-6-2-.6.3-1.5.9-2.5 1.5.2-.8.5-2 1.5-3.5C17 4.5 15 2 12.5 2z" />
-                  </svg>
-                </div>
-                <span class="device-name">Quạt</span>
-              </div>
-              <div class="device-row-right">
-                <span id="ovFanLabel">TẮT</span>
-                <label class="switch">
-                  <input type="checkbox" id="ovFanToggle">
-                  <span class="slider"></span>
-                </label>
-              </div>
-            </div>
-
-            <div class="device-row">
-              <div class="device-row-left">
-                <div class="device-icon-box" style="background:#dcfce7; color:#16a34a;">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="4" y="4" width="16" height="16" rx="2" />
-                    <rect x="9" y="9" width="6" height="6" />
-                    <line x1="9" y1="1" x2="9" y2="4" />
-                    <line x1="15" y1="1" x2="15" y2="4" />
-                    <line x1="9" y1="20" x2="9" y2="23" />
-                    <line x1="15" y1="20" x2="15" y2="23" />
-                    <line x1="20" y1="9" x2="23" y2="9" />
-                    <line x1="20" y1="14" x2="23" y2="14" />
-                    <line x1="1" y1="9" x2="4" y2="9" />
-                    <line x1="1" y1="14" x2="4" y2="14" />
-                  </svg>
-                </div>
-                <span class="device-name">ESP32 Gateway</span>
-              </div>
-              <div class="device-row-right">
-                <span class="online-pill">Online</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </div>
-            </div>
-
-            <div class="device-row">
-              <div class="device-row-left">
-                <div class="device-icon-box" style="background:#dcfce7; color:#16a34a;">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M5 12.55a11 11 0 0 1 14.08 0" />
-                    <path d="M1.42 9a16 16 0 0 1 21.16 0" />
-                    <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
-                    <line x1="12" y1="20" x2="12.01" y2="20" />
-                  </svg>
-                </div>
-                <span class="device-name">ESP8266 Sensor</span>
-              </div>
-              <div class="device-row-right">
-                <span class="online-pill">Online</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </div>
-            </div>
-
-            <div class="device-row">
-              <div class="device-row-left">
-                <div class="device-icon-box" style="background:#dcfce7; color:#16a34a;">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M5 12.55a11 11 0 0 1 14.08 0" />
-                    <path d="M1.42 9a16 16 0 0 1 21.16 0" />
-                    <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
-                    <line x1="12" y1="20" x2="12.01" y2="20" />
-                  </svg>
-                </div>
-                <span class="device-name">ESP8266 Actuator</span>
-              </div>
-              <div class="device-row-right">
-                <span class="online-pill">Online</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </div>
-            </div>
           </div>
         </div>
       </section>
@@ -274,6 +174,7 @@
   </div>
 
   <script src="js/common.js"></script>
+  <script src="js/device-activity.js"></script>
   <script src="js/overview.js"></script>
 </body>
 

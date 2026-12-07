@@ -65,6 +65,11 @@
         </div>
       </div>
 
+      <div class="sensor-quality-legend" role="group" aria-label="Chú giải chất lượng số đo">
+        <span class="badge badge-green">OK</span>
+        <span class="badge badge-yellow">INVALID</span>
+        <span class="badge badge-red">ANOMALY</span>
+      </div>
       <div class="sensor-history-list">
         <!-- Card 1: Nhiệt độ không khí (Cassava color: #ff4d4f) -->
         <div class="sensor-history-card">
@@ -83,6 +88,7 @@
             <div class="sensor-card-val-badge" style="color:#ff4d4f;">
               <span id="tempCurrent">28.4</span>
               <span class="sensor-card-val-unit">°C</span>
+              <span class="badge badge-neutral sensor-card-quality" id="tempQuality">—</span>
             </div>
           </div>
           <div class="sensor-stats-bar">
@@ -113,6 +119,7 @@
             <div class="sensor-card-val-badge" style="color:#1890ff;">
               <span id="airCurrent">72.3</span>
               <span class="sensor-card-val-unit">%</span>
+              <span class="badge badge-neutral sensor-card-quality" id="airQuality">—</span>
             </div>
           </div>
           <div class="sensor-stats-bar">
@@ -143,6 +150,7 @@
             <div class="sensor-card-val-badge" style="color:#08979c;">
               <span id="soilCurrent">42.7</span>
               <span class="sensor-card-val-unit">%</span>
+              <span class="badge badge-neutral sensor-card-quality" id="soilQuality">—</span>
             </div>
           </div>
           <div class="sensor-stats-bar">
@@ -173,6 +181,7 @@
             <div class="sensor-card-val-badge" style="color:#d48806;">
               <span id="lightCurrent">562</span>
               <span class="sensor-card-val-unit">lux</span>
+              <span class="badge badge-neutral sensor-card-quality" id="lightQuality">—</span>
             </div>
           </div>
           <div class="sensor-stats-bar">

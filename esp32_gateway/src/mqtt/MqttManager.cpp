@@ -16,8 +16,7 @@ void MqttManager::begin() {
     mqttClient.setServer(MQTT_HOST, MQTT_PORT);
     mqttClient.setCallback(callback);
 
-    // Payload command JSON có kích thước nhỏ.
-    mqttClient.setBufferSize(512);
+    mqttClient.setBufferSize(1024);
 
     commandTopic = TopicBuilder::commandTopic(
         FIELD_ID,
@@ -37,6 +36,17 @@ void MqttManager::begin() {
 
 bool MqttManager::isConnected() {
     return mqttClient.connected();
+}
+
+bool MqttManager::enqueueTelemetry(const String& payload) {
+    if (telemetryCount == telemetryCapacity || payload.length() >= sizeof(telemetryQueue[0])) {
+        return false;
+    }
+
+    const size_t tail = (telemetryHead + telemetryCount) % telemetryCapacity;
+    payload.toCharArray(telemetryQueue[tail], sizeof(telemetryQueue[tail]));
+    ++telemetryCount;
+    return true;
 }
 
 bool MqttManager::reconnect() {
@@ -77,8 +87,20 @@ void MqttManager::loop() {
                 }
             }
         }
-    } else {
-        mqttClient.loop();
+        return;
+    }
+
+    // Callback điều khiển GPIO chạy đồng bộ trong mqttClient.loop().
+    if (!mqttClient.loop() || telemetryCount == 0 || wifiClient.available() > 0) {
+        return;
+    }
+
+    // Gửi một mẫu mỗi vòng để kiểm tra lệnh mới giữa hai lần gửi.
+    if (mqttClient.publish(MQTT_TOPIC_PREFIX "/field/" FIELD_ID "/gateway/telemetry",
+                           telemetryQueue[telemetryHead])) {
+        telemetryHead = (telemetryHead + 1) % telemetryCapacity;
+        --telemetryCount;
+        Serial.println(F("[TELEMETRY] Published"));
     }
 }
 

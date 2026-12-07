@@ -172,3 +172,14 @@ esp32_gateway/
 ├── platformio.ini               # File cấu hình môi trường PlatformIO
 └── README.md                    # Tài liệu hướng dẫn sử dụng
 ```
+
+
+## Nhận dữ liệu cảm biến
+
+Gửi `POST /telemetry` với `Content-Type: application/json` đến IP WiFi của gateway trên cổng 80. Ví dụ payload (tối đa 512 byte):
+
+```json
+{"timestamp":"2026-11-28T08:30:00Z","temperature":50,"relativeHumidity":72.5,"soilMoisture":48.1,"lightLux":12000}
+```
+
+Gateway trả HTTP 202 khi đã xếp mẫu vào bộ đệm RAM (8 mẫu, theo thứ tự nhận). Mỗi vòng lặp, gateway xử lý MQTT đến trước. Khi không còn gói MQTT chờ đọc, gateway gửi tối đa một mẫu lên topic `greenhouse/field/{FIELD_ID}/gateway/telemetry` với QoS 0. Gateway giữ mẫu khi mất kết nối hoặc gửi thất bại và thử lại trong các vòng sau. Khi bộ đệm đầy, gateway trả HTTP 503 để cảm biến gửi lại mẫu mới. Khởi động lại gateway sẽ xóa các mẫu đang chờ.

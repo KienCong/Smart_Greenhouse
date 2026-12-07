@@ -28,29 +28,26 @@
       <div class="page-header">
         <div>
           <h1 class="page-title">Lịch sử hoạt động</h1>
-          <p class="page-subtitle">Theo dõi các sự kiện và lệnh điều khiển</p>
+          <p class="page-subtitle">Theo dõi các phiên hoạt động của máy bơm và quạt</p>
         </div>
       </div>
 
       <div class="card">
-        <div style="max-width:260px;">
-          <input type="text" class="text-input" value="21/04/2025 – 28/04/2025" readonly style="width:100%;">
-        </div>
-
         <div class="filter-pills" id="historyFilterPills">
-          <button class="pill-btn active" data-filter="ALL">Tất cả</button>
-          <button class="pill-btn" data-filter="Máy bơm">Máy bơm</button>
-          <button class="pill-btn" data-filter="Quạt">Quạt</button>
-          <button class="pill-btn" data-filter="Cảnh báo">Cảnh báo</button>
+          <button type="button" class="pill-btn active" data-filter="ALL" aria-pressed="true">Tất cả</button>
+          <button type="button" class="pill-btn" data-filter="PUMP" aria-pressed="false">Máy bơm</button>
+          <button type="button" class="pill-btn" data-filter="FAN" aria-pressed="false">Quạt</button>
         </div>
 
         <div style="overflow-x:auto;">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Thời gian</th>
-                <th>Loại</th>
-                <th>Sự kiện</th>
+                <th>Thiết bị</th>
+                <th>Bắt đầu</th>
+                <th>Kết thúc</th>
+                <th>Thời lượng</th>
+                <th>Chế độ</th>
                 <th>Trạng thái</th>
               </tr>
             </thead>
@@ -58,14 +55,18 @@
           </table>
         </div>
 
-        <div class="pagination" id="historyPagination">
-          <!-- Rendered dynamically by js/history.js -->
-        </div>
+        <p class="history-message" id="historyMessage" role="status">Đang tải lịch sử hoạt động…</p>
+        <nav class="pagination" id="historyPagination" aria-label="Phân trang lịch sử" hidden>
+          <button type="button" class="page-num" id="historyPrevPage" aria-label="Trang trước" disabled>‹</button>
+          <span class="page-num active" id="historyCurrentPage" aria-current="page">1</span>
+          <button type="button" class="page-num" id="historyNextPage" aria-label="Trang tiếp" disabled>›</button>
+        </nav>
       </div>
     </main>
   </div>
 
   <script src="js/common.js"></script>
+  <script src="js/device-activity.js"></script>
   <script src="js/history.js"></script>
 </body>
 

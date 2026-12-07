@@ -29,13 +29,13 @@ public class TelemetryService {
     // 1. GET LATEST - ALL FIELDS
     // =========================================
 
-    public TelemetryResponse getLatest() {
+    public Optional<TelemetryResponse> getLatest() {
 
         Query query = new Query();
 
         query.with(Sort.by(
                 Sort.Direction.DESC,
-                "measuredAt"
+                "measuredAt", "_id"
         ));
 
         query.limit(1);
@@ -45,13 +45,7 @@ public class TelemetryService {
                 SensorReading.class
         );
 
-        if (reading == null) {
-            throw new NoSuchElementException(
-                    "No telemetry data found"
-            );
-        }
-
-        return toResponse(reading);
+        return Optional.ofNullable(reading).map(this::toResponse);
     }
 
 

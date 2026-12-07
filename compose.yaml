@@ -1,0 +1,75 @@
+x-mongo-env: &mongo-env
+  SPRING_MONGODB_URI: ${SPRING_MONGODB_URI:?Set SPRING_MONGODB_URI in .env}
+  SPRING_MONGODB_DATABASE: ${SPRING_MONGODB_DATABASE:-smart_greenhouse}
+
+x-mqtt-env: &mqtt-env
+  MQTT_BROKER: ${MQTT_BROKER:?Set MQTT_BROKER in .env}
+  MQTT_USERNAME: ${MQTT_USERNAME:-}
+  MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+
+services:
+  frontend:
+    build: ./FE
+    ports:
+      - "${FE_BIND_ADDRESS:-127.0.0.1}:${FE_PORT:-3000}:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+
+  api-gateway:
+    build:
+      context: ./backend
+      target: api-gateway
+    environment:
+      DEVICE_SERVICE_URL: http://device-service:8082
+      TELEMETRY_SERVICE_URL: http://telemetry-service:8083
+      TELEMETRY_WEBSOCKET_URL: ws://telemetry-service:8083
+      AUTOMATION_SERVICE_URL: http://automation-service:8085
+      RULE_SERVICE_URL: http://rule-service:8086
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      device-service:
+        condition: service_healthy
+      telemetry-service:
+        condition: service_healthy
+      automation-service:
+        condition: service_healthy
+      rule-service:
+        condition: service_healthy
+
+  device-service:
+    build:
+      context: ./backend
+      target: device-service
+    environment: *mongo-env
+
+  telemetry-service:
+    build:
+      context: ./backend
+      target: telemetry-service
+    environment: *mongo-env
+
+  automation-service:
+    build:
+      context: ./backend
+      target: automation-service
+    environment:
+      <<: [*mongo-env, *mqtt-env]
+
+  rule-service:
+    build:
+      context: ./backend
+      target: rule-service
+    environment: *mongo-env
+
+  ai-service:
+    build:
+      context: ./backend
+      target: ai-service
+    environment:
+      <<: [*mongo-env, *mqtt-env]
+      RULE_SERVICE_URL: http://rule-service:8086
+    depends_on:
+      rule-service:
+        condition: service_healthy

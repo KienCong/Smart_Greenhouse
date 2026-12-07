@@ -19,18 +19,29 @@ spring:
 
             # DEVICE SERVICE
             - id: device-service
-              uri: http://localhost:8082
+              uri: ${DEVICE_SERVICE_URL:http://localhost:8082}
               predicates:
                 - Path=/api/devices/**
 
             # TELEMETRY SERVICE
+            - id: telemetry-latest-websocket
+              uri: ${TELEMETRY_WEBSOCKET_URL:ws://localhost:8083}
+              predicates:
+                - Path=/api/telemetry/latest
+                - Header=Upgrade, (?i)websocket
+
             - id: telemetry-service
-              uri: http://localhost:8083
+              uri: ${TELEMETRY_SERVICE_URL:http://localhost:8083}
               predicates:
                 - Path=/api/telemetry/**
 
+            - id: rule-service
+              uri: ${RULE_SERVICE_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/automation/rules,/api/automation/rules/**
+
             # AUTOMATION SERVICE
             - id: automation-service
-              uri: http://localhost:8085
+              uri: ${AUTOMATION_SERVICE_URL:http://localhost:8085}
               predicates:
                 - Path=/api/automation/**

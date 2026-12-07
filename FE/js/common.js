@@ -344,3 +344,66 @@ window.logout = function () {
 
 document.addEventListener('DOMContentLoaded', initCommonLayout);
 
+
+const useSameOriginApi = window.SMART_GREENHOUSE_SAME_ORIGIN_API === true;
+const apiGatewayOrigin = useSameOriginApi ? '' : 'http://localhost:8080';
+
+const SENSOR_READING_KEYS = {
+  temp: ['temperature', 'air_temperature_c', 'air_temperature'],
+  air: ['relativeHumidity', 'air_humidity_pct', 'air_humidity'],
+  soil: ['soilMoisture', 'soil_moisture_pct', 'soil_moisture'],
+  light: ['lightLux', 'light_lux', 'light_intensity']
+};
+
+const SENSOR_QUALITY_STYLES = new Map([
+  ['OK', { badge: 'badge-green', point: '#15803d' }],
+  ['INVALID', { badge: 'badge-yellow', point: '#ca8a04' }],
+  ['ANOMALY', { badge: 'badge-red', point: '#dc2626' }]
+]);
+
+function getSensorQualityFlag(quality, keys) {
+  return keys.map(key => String(quality?.[key] ?? '').trim().toUpperCase())
+    .find(flag => SENSOR_QUALITY_STYLES.has(flag));
+}
+
+function renderSensorQualityBadge(badge, quality, keys) {
+  if (!badge) return;
+  const flag = getSensorQualityFlag(quality, keys);
+  const label = flag ?? '—';
+
+  if (badge.textContent !== label) badge.textContent = label;
+  for (const [status, style] of SENSOR_QUALITY_STYLES) {
+    badge.classList.toggle(style.badge, flag === status);
+  }
+  badge.classList.toggle('badge-neutral', !flag);
+}
+
+// Mỗi trang dùng một kết nối cho các giá trị cảm biến hiện tại.
+function subscribeLatestTelemetry(onReading) {
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const host = useSameOriginApi ? location.host : `${location.hostname || 'localhost'}:8080`;
+  const url = `${protocol}//${host}/api/telemetry/latest`;
+  let socket;
+  let retry;
+  let delay = 1000;
+
+  function connect() {
+    socket = new WebSocket(url);
+    socket.onopen = () => { delay = 1000; };
+    socket.onmessage = event => onReading(JSON.parse(event.data));
+    socket.onclose = () => {
+      retry = setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 15000);
+    };
+  }
+
+  window.addEventListener('pagehide', () => {
+    clearTimeout(retry);
+    socket.onclose = null;
+    socket.close();
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) connect();
+  });
+  connect();
+}

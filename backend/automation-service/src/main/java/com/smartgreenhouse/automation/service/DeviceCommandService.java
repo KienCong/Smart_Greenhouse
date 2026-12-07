@@ -5,24 +5,41 @@ import com.smartgreenhouse.automation.dto.DeviceCommandResponse;
 import com.smartgreenhouse.automation.model.deviceCommand;
 import com.smartgreenhouse.automation.mqtt.MqttCommandPublisher;
 import com.smartgreenhouse.automation.repository.DeviceCommandRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Service
 public class DeviceCommandService {
 
+    private static final Logger log = LoggerFactory.getLogger(DeviceCommandService.class);
+
     private final DeviceCommandRepository repository;
     private final MqttCommandPublisher publisher;
+    private final MongoOperations mongo;
+    private final DeviceActivityService activityService;
 
     public DeviceCommandService(
             DeviceCommandRepository repository,
-            MqttCommandPublisher publisher) {
+            MqttCommandPublisher publisher,
+            MongoOperations mongo,
+            DeviceActivityService activityService) {
         this.repository = repository;
         this.publisher = publisher;
+        this.mongo = mongo;
+        this.activityService = activityService;
     }
 
     public DeviceCommandResponse sendCommand(
@@ -35,64 +52,53 @@ public class DeviceCommandService {
                     HttpStatus.BAD_REQUEST, "Invalid deviceId or fieldId");
         }
 
-        deviceCommand command = new deviceCommand(
-                deviceId,
-                request.fieldId(),
-                request.action(),
-                "MANUAL"
-        );
-
-        command = repository.save(command);
-
-        try {
-            publisher.publish(command);
-            command.setStatus("SENT");
-        } catch (Exception e) {
-            command.setStatus("FAILED");
-        }
-
-        return DeviceCommandResponse.from(repository.save(command));
+        return send(new deviceCommand(deviceId, request.fieldId(), request.action(), "MANUAL"), true);
     }
-
 
     public DeviceCommandResponse sendScheduledCommand(
             String fieldId,
             String deviceId,
             String action) {
-
-        deviceCommand command = new deviceCommand();
-
-        command.setFieldId(fieldId);
-        command.setDeviceId(deviceId);
-        command.setAction(action);
-        command.setCreatedAt(Instant.now());
-
-        // Lưu trước để MongoDB tạo commandId
-        command = repository.save(command);
-
-        try {
-            publisher.publish(command);
-
-            command.setStatus("SENT");
-
-        } catch (Exception e) {
-            command.setStatus("FAILED");
-        }
-
-        command = repository.save(command);
-
-        return DeviceCommandResponse.from(command);
+        return send(new deviceCommand(deviceId, fieldId, action, "MANUAL"), false);
     }
 
+    // Keep direct MQTT dispatches and their activity updates in order.
+    private synchronized DeviceCommandResponse send(deviceCommand command, boolean recordDirectActivity) {
+        command = repository.save(command);
+        Instant sentAt = null;
+        try {
+            publisher.publish(command);
+            sentAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        } catch (Exception e) {
+            log.warn("Could not publish device command {}", command.getId(), e);
+        }
 
-
+        String status = sentAt == null ? "FAILED" : "SENT";
+        String commandId = command.getId();
+        deviceCommand result = updateStatus(
+                Query.query(Criteria.where("id").is(commandId).and("status").is("PENDING")),
+                status);
+        if (result == null) {
+            result = findCommand(commandId);
+        }
+        if (recordDirectActivity && sentAt != null && !"FAILED".equals(result.getStatus())) {
+            try {
+                activityService.record(result.getFieldId(), result.getDeviceId(), result.getAction(), sentAt);
+            } catch (DataAccessException e) {
+                log.error("Could not record device activity for published command {}", commandId, e);
+            }
+        }
+        return DeviceCommandResponse.from(result);
+    }
 
     public DeviceCommandResponse getCommand(String commandId) {
-        deviceCommand command = repository.findById(commandId)
+        return DeviceCommandResponse.from(findCommand(commandId));
+    }
+
+    private deviceCommand findCommand(String commandId) {
+        return repository.findById(commandId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Command not found"));
-
-        return DeviceCommandResponse.from(command);
     }
 
     public List<DeviceCommandResponse> getDeviceHistory(
@@ -119,18 +125,18 @@ public class DeviceCommandService {
             String commandId,
             String status) {
 
-        if (!List.of("ACKNOWLEDGED", "FAILED").contains(status)) {
+        if (!"ACKNOWLEDGED".equals(status) && !"FAILED".equals(status)) {
             return;
         }
 
-        repository.findById(commandId).ifPresent(command -> {
-            if (!List.of("PENDING", "SENT")
-                    .contains(command.getStatus())) {
-                return;
-            }
+        Query query = Query.query(Criteria.where("id").is(commandId)
+                .and("status").in("PENDING", "SENT", null));
+        mongo.updateFirst(query, new Update().set("status", status), deviceCommand.class);
+    }
 
-            command.setStatus(status);
-            repository.save(command);
-        });
+    private deviceCommand updateStatus(Query query, String status) {
+        Update update = new Update().set("status", status);
+        return mongo.findAndModify(query, update,
+                FindAndModifyOptions.options().returnNew(true), deviceCommand.class);
     }
 }
