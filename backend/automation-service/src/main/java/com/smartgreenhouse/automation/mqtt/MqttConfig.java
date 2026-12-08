@@ -25,8 +25,10 @@ public class MqttConfig {
         );
 
         MqttConnectOptions options = new MqttConnectOptions();
-        options.setUserName(username);
-        options.setPassword(password.toCharArray());    
+        if (!username.isEmpty()) {
+            options.setUserName(username);
+            options.setPassword(password.toCharArray());
+        }
         options.setAutomaticReconnect(true);
         options.setCleanSession(false);
 

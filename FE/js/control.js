@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   // CẤU HÌNH API AUTOMATION-SERVICE
   // =========================================================
-  const API_GATEWAY_URL = 'http://localhost:8080/api/automation';
+  const API_GATEWAY_URL = `${apiGatewayOrigin}/api/automation`;
   const API_DIRECT_URL  = 'http://localhost:8085/api/automation';
 
   // Mapping tab → deviceId quy ước chuẩn (khớp với firmware esp32_gateway & backend)
@@ -30,12 +30,14 @@ document.addEventListener('DOMContentLoaded', () => {
       : '6ae17860acc00a053d9c7a7e';
   }
 
-  // Wrapper fetch có auto fallback giữa API Gateway (8080) và Direct Service (8085)
+  // Khi chạy ngoài Docker, có thể gọi trực tiếp dịch vụ automation nếu Gateway lỗi.
   async function apiFetch(path, options = {}) {
     options.headers = {
       'Content-Type': 'application/json',
       ...(options.headers || {})
     };
+
+    if (useSameOriginApi) return fetch(`${API_GATEWAY_URL}${path}`, options);
 
     try {
       const res = await fetch(`${API_GATEWAY_URL}${path}`, options);

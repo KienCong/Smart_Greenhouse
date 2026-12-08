@@ -3,8 +3,10 @@
 #include "network/WifiManager.h"
 #include "mqtt/MqttManager.h"
 #include "system/LedStatus.h"
+#include "telemetry/TelemetryServer.h"
 
 MqttManager mqttManager;
+TelemetryServer telemetryServer(mqttManager);
 
 void setup() {
     Serial.begin(115200);
@@ -23,12 +25,14 @@ void setup() {
 
     // 3. Khởi tạo MQTT
     mqttManager.begin();
+    telemetryServer.begin();
 }
 
 void loop() {
     WifiManager::reconnect();
 
     mqttManager.loop();
+    telemetryServer.loop();
 
     delay(10);
 }

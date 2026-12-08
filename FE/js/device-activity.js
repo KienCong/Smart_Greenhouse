@@ -1,4 +1,4 @@
-const DEVICE_ACTIVITY_GATEWAY_URL = 'http://localhost:8080/api/automation';
+const DEVICE_ACTIVITY_GATEWAY_URL = `${apiGatewayOrigin}/api/automation`;
 const DEVICE_ACTIVITY_SERVICE_URL = 'http://localhost:8085/api/automation';
 
 function getDeviceActivityFieldId() {
@@ -30,9 +30,9 @@ async function fetchDeviceActivityPage(fieldId, { page, size, type, signal }) {
   try {
     response = await fetchFrom(DEVICE_ACTIVITY_GATEWAY_URL);
   } catch (error) {
-    if (signal?.aborted) throw error;
+    if (useSameOriginApi || signal?.aborted) throw error;
   }
-  if (!response || response.status >= 500) {
+  if (!useSameOriginApi && (!response || response.status >= 500)) {
     response = await fetchFrom(DEVICE_ACTIVITY_SERVICE_URL);
   }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);

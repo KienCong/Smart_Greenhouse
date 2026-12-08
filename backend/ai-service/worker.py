@@ -2,7 +2,6 @@
 
 import json
 import logging
-import math
 import os
 import re
 import time
@@ -16,16 +15,12 @@ from bson import ObjectId
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
+from physical_filter import PHYSICAL_LIMITS, physical_filter
+from quality_windows import QualityWindows, finite_number
 from rule_delivery import RuleDelivery
 
 TOPIC_FILTERS = ("greenhouse/field/+/gateway/telemetry", "greenhouse/field/+/telemetry")
 TOPIC = re.compile(r"greenhouse/field/([0-9a-fA-F]{24})/?gateway/telemetry")
-SENSORS = {
-    "temperature": "temperature",
-    "relativeHumidity": "relativeHumidity",
-    "soilMoisture": "soilMoisture",
-    "lightLux": "lightLux",
-}
 LOG = logging.getLogger("ai-service")
 
 
@@ -40,16 +35,16 @@ def parse_reading(field_id, payload):
         raise ValueError("timestamp must include a timezone")
 
     raw = {}
-    for key, db_key in SENSORS.items():
-        value = data.get(key)
-        if type(value) not in (int, float) or not math.isfinite(value):
-            raise ValueError(f"{key} must be a finite number")
-        raw[db_key] = float(value)
+    quality = {}
+    for sensor, config in PHYSICAL_LIMITS.items():
+        value = data.get(sensor)
+        quality[sensor] = "OK" if physical_filter(value, config) else "INVALID"
+        raw[sensor] = float(value) if finite_number(value) else None
 
     return {
         "field_id": ObjectId(field_id),
         "raw": raw,
-        "quality": dict.fromkeys(raw, "OK"),
+        "quality": quality,
         "measured_at": measured_at.astimezone(timezone.utc),
         "received_at": received_at,
     }
@@ -70,7 +65,8 @@ def on_subscribe(client, readings, mid, reason_codes, properties):
             LOG.info("Subscribed to %s", topic)
 
 
-def on_message(client, delivery, message):
+def on_message(client, context, message):
+    delivery, windows = context
     match = TOPIC.fullmatch(message.topic)
     if not match:
         return
@@ -80,7 +76,8 @@ def on_message(client, delivery, message):
         LOG.warning("Invalid telemetry on %s: %s", message.topic, exc)
         return
 
-    delivery.store(reading)
+    if delivery.store(reading):
+        windows.update(reading)
     LOG.info("Processed telemetry from %s measured at %s", message.topic, reading["measured_at"].isoformat())
 
 
@@ -109,7 +106,7 @@ def main():
             mqtt.CallbackAPIVersion.VERSION2,
             client_id=os.getenv("AI_MQTT_CLIENT_ID", "ai-service"),
             clean_session=False,
-            userdata=delivery,
+            userdata=(delivery, QualityWindows()),
         )
         username = setting("MQTT_USERNAME", "mqtt.username")
         if username:

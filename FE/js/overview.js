@@ -23,18 +23,76 @@ const OV_ACTIVITY_MINUTE_FORMAT = new Intl.NumberFormat('vi-VN', { maximumFracti
 // =========================================================
 // LẤY GIÁ TRỊ CẢM BIẾN MỚI NHẤT TỪ API
 // =========================================================
-function renderOverviewSensorData({ raw = {} }) {
-  function display(id, reading, decimals, unit) {
-    const element = document.getElementById(id);
-    if (!element) return;
-    const number = typeof reading === 'string' && reading.trim() ? Number(reading) : reading;
-    element.textContent = Number.isFinite(number) ? `${number.toFixed(decimals)}${unit}` : '—';
-  }
+const OVERVIEW_SENSOR_METRICS = [
+  { id: 'ovTemp', keys: SENSOR_READING_KEYS.temp, decimals: 1, unit: '°C' },
+  { id: 'ovAir', keys: SENSOR_READING_KEYS.air, decimals: 1, unit: '%', deltaUnit: ' điểm %' },
+  { id: 'ovSoil', keys: SENSOR_READING_KEYS.soil, decimals: 1, unit: '%', deltaUnit: ' điểm %' },
+  { id: 'ovLight', keys: SENSOR_READING_KEYS.light, decimals: 0, unit: ' lux' }
+];
+let currentOverviewReading;
 
-  display('ovTempValue', raw.temperature ?? raw.air_temperature_c ?? raw.air_temperature, 1, '°C');
-  display('ovAirValue', raw.relativeHumidity ?? raw.air_humidity_pct ?? raw.air_humidity, 1, '%');
-  display('ovSoilValue', raw.soilMoisture ?? raw.soil_moisture_pct ?? raw.soil_moisture, 1, '%');
-  display('ovLightValue', raw.lightLux ?? raw.light_lux ?? raw.light_intensity, 0, ' lux');
+function readOverviewMetric(raw, keys) {
+  for (const key of keys) {
+    const reading = raw?.[key];
+    const number = typeof reading === 'string' && reading.trim() ? Number(reading) : reading;
+    if (Number.isFinite(number)) return number;
+  }
+  return NaN;
+}
+
+function renderOverviewSensorData({ raw, quality }, previousRaw) {
+  for (const { id, keys, decimals, unit, deltaUnit = unit } of OVERVIEW_SENSOR_METRICS) {
+    const value = readOverviewMetric(raw, keys);
+    const previous = readOverviewMetric(previousRaw, keys);
+    const difference = Number((value - previous).toFixed(decimals));
+    const element = document.getElementById(`${id}Value`);
+    const delta = document.getElementById(`${id}Delta`);
+    element.textContent = Number.isFinite(value) ? `${value.toFixed(decimals)}${unit}` : '—';
+    renderSensorQualityBadge(document.getElementById(`${id}Quality`), quality, keys);
+    delta.classList.toggle('delta-increase', difference > 0);
+    delta.classList.toggle('delta-decrease', difference < 0);
+    if (!Number.isFinite(difference)) {
+      delta.textContent = '—';
+    } else if (difference === 0) {
+      delta.textContent = 'Không đổi';
+    } else {
+      const direction = difference > 0 ? '↑' : '↓';
+      delta.textContent = `${direction} ${Math.abs(difference).toFixed(decimals)}${deltaUnit}`;
+    }
+  }
+}
+
+async function acceptOverviewReading(reading) {
+  const previous = currentOverviewReading?.fieldId === reading.fieldId ? currentOverviewReading : undefined;
+  const measuredTime = Date.parse(reading.measuredAt);
+  if (previous && (reading.id != null && reading.id === previous.id
+      || measuredTime < Date.parse(previous.measuredAt))) return;
+
+  currentOverviewReading = reading;
+  renderOverviewSensorData(reading, previous?.raw);
+  if (previous || !reading.fieldId || !Number.isFinite(measuredTime)) return;
+
+  // Lấy mốc so sánh cho bản ghi đầu tiên khi mở hoặc tải lại trang.
+  const query = new URLSearchParams({ to: reading.measuredAt, size: '2' });
+  const path = `/api/telemetry/fields/${encodeURIComponent(reading.fieldId)}/history?${query}`;
+  try {
+    const response = await fetch(`${apiGatewayOrigin}${path}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5_000)
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const { readings } = await response.json();
+    if (currentOverviewReading !== reading) return;
+
+    const baseline = readings.find(candidate => {
+      const candidateTime = Date.parse(candidate.measuredAt);
+      return candidateTime < measuredTime
+        || (candidateTime === measuredTime && candidate.id && candidate.id < reading.id);
+    });
+    if (baseline) renderOverviewSensorData(reading, baseline.raw);
+  } catch (error) {
+    console.warn('[Overview] Không thể tải lần đo trước:', error.message);
+  }
 }
 
 async function fetchOverviewDeviceActivities(fieldId) {
@@ -322,8 +380,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  renderOverviewSensorData({});
-  subscribeLatestTelemetry(renderOverviewSensorData);
+  subscribeLatestTelemetry(acceptOverviewReading);
 
   let overviewRequest = null;
   function refreshOverviewData() {

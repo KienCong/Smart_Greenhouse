@@ -1,5 +1,4 @@
-// Gateway hiện trả OPTIONS cho quy tắc mà thiếu header CORS.
-const RULE_API_URL = 'http://localhost:8086/api/automation/rules';
+const RULE_API_URL = `${useSameOriginApi ? '' : 'http://localhost:8086'}/api/automation/rules`;
 const DEVICE_RULES = {
   pump: {
     id: '6b02817e3fe09a68cdbd779b',

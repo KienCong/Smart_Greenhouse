@@ -30,8 +30,9 @@ class RuleDelivery:
 
     def store(self, reading):
         sample = {key: reading[key] for key in ("field_id", "measured_at", "raw")}
-        self.readings.update_one(sample, {"$setOnInsert": {**reading, "rule_pending": True}}, upsert=True)
+        result = self.readings.update_one(sample, {"$setOnInsert": {**reading, "rule_pending": True}}, upsert=True)
         self.wake.set()
+        return result.upserted_id is not None
 
     def _send(self, row):
         # PyMongo returns naive UTC datetimes by default.

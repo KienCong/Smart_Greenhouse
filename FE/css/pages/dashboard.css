@@ -52,20 +52,33 @@
   font-weight: 700;
   color: #0f172a;
   line-height: 1.15;
+}
+
+.metric-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   margin-bottom: 8px;
+}
+
+.metric-quality {
+  padding: 3px 7px;
+  font-size: 11px;
 }
 
 .metric-delta {
   font-size: 12px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 2px 4px;
 }
 
-.delta-up-red { color: #ef4444; font-weight: 600; }
-.delta-up-green { color: #16a34a; font-weight: 600; }
-.delta-down-red { color: #ef4444; font-weight: 600; }
-.delta-note { color: #94a3b8; font-weight: 400; }
+.delta-value { color: #475569; font-weight: 600; }
+.delta-increase { color: #15803d; }
+.delta-decrease { color: #b91c1c; }
+.delta-note { color: #64748b; }
 
 .chart-container {
   position: relative;

@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   // CẤU HÌNH API
   // =========================================================
-  const API_BASE_URL = 'http://localhost:8080/api/telemetry';
+  const API_BASE_URL = `${apiGatewayOrigin}/api/telemetry`;
 
   // Mapping key backend (raw map) → key frontend
   // const SENSOR_KEY_MAP = {
@@ -94,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   // RENDER CHART
   // =========================================================
-  function renderSensorChart(canvasId, typeKey, labels, data) {
+  function renderSensorChart(canvasId, typeKey, labels, data, quality) {
     const canvas = document.getElementById(canvasId);
     if (!canvas || !window.Chart) return;
     const ctx = canvas.getContext('2d');
@@ -105,6 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const gradientBg = createGradient(ctx, theme.color);
+    const pointColors = quality.map(flag => SENSOR_QUALITY_STYLES.get(flag)?.point ?? '#64748b');
 
     chartInstances[canvasId] = new Chart(ctx, {
       type: 'line',
@@ -118,9 +119,12 @@ document.addEventListener('DOMContentLoaded', () => {
           borderWidth: 2.2,
           fill: true,
           tension: 0.35,
-          pointRadius: 0,
+          pointRadius: 3,
+          pointBackgroundColor: pointColors,
+          pointBorderColor: '#ffffff',
+          pointBorderWidth: 1,
           pointHoverRadius: 6,
-          pointHoverBackgroundColor: theme.color,
+          pointHoverBackgroundColor: pointColors,
           pointHoverBorderColor: '#ffffff',
           pointHoverBorderWidth: 2
         }]
@@ -142,7 +146,10 @@ document.addEventListener('DOMContentLoaded', () => {
             boxPadding: 4,
             usePointStyle: true,
             callbacks: {
-              label: (context) => ` ${theme.name}: ${context.parsed.y} ${theme.unit}`
+              label: ({ parsed, dataIndex }) => {
+                const flag = quality[dataIndex] ?? 'Chưa rõ chất lượng';
+                return ` ${theme.name}: ${parsed.y} ${theme.unit} · ${flag}`;
+              }
             }
           }
         },
@@ -213,62 +220,58 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   // FETCH: Lấy dữ liệu chart + summary từ API
   // =========================================================
-  async function fetchSensorData(fieldId, rangeKey) {
-    const { from, to } = getRangeInstants(rangeKey);
-    const params = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=500`;
-
-    const [chartRes, summaryRes] = await Promise.all([
-      fetch(`${API_BASE_URL}/fields/${fieldId}/chart?${params}`),
-      fetch(`${API_BASE_URL}/fields/${fieldId}/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
+  async function fetchSensorData(fieldId, { from, to }) {
+    const range = new URLSearchParams({ from, to });
+    const historyParams = new URLSearchParams({ from, to, size: '500' });
+    const [historyRes, summaryRes] = await Promise.all([
+      fetch(`${API_BASE_URL}/fields/${fieldId}/history?${historyParams}`),
+      fetch(`${API_BASE_URL}/fields/${fieldId}/summary?${range}`)
     ]);
 
-    if (!chartRes.ok) throw new Error(`Chart API lỗi: ${chartRes.status}`);
+    if (!historyRes.ok) throw new Error(`History API lỗi: ${historyRes.status}`);
     if (!summaryRes.ok) throw new Error(`Summary API lỗi: ${summaryRes.status}`);
 
-    const chartData   = await chartRes.json();
-    const summaryData = await summaryRes.json();
-    return { chartData, summaryData };
+    const [{ readings }, summaryData] = await Promise.all([historyRes.json(), summaryRes.json()]);
+    return { readings, summaryData };
   }
 
-  // =========================================================
-  // XỬ LÝ DỮ LIỆU CHART: ChartPoint[] → { labels, temp, air, soil, light }
-  // =========================================================
-  function parseChartPoints(points, rangeKey) {
-    const labels = [];
-    const temp  = [];
-    const air   = [];
-    const soil  = [];
-    const light = [];
+  // Lịch sử trả bản ghi mới trước. Đảo thứ tự để vẽ từ cũ đến mới.
+  function parseChartReadings(readings, rangeKey) {
+    const ordered = [...readings].reverse();
+    const parsed = {
+      labels: ordered.map(reading => formatLabel(reading.measuredAt, rangeKey)),
+      quality: {}
+    };
 
-    for (const pt of points) {
-      labels.push(formatLabel(pt.timestamp, rangeKey));
-      const raw = pt.values || {};
-      temp.push( raw[SENSOR_KEY_MAP.temp]  != null ? parseFloat(Number(raw[SENSOR_KEY_MAP.temp]).toFixed(1))  : null);
-      air.push(  raw[SENSOR_KEY_MAP.air]   != null ? parseFloat(Number(raw[SENSOR_KEY_MAP.air]).toFixed(1))   : null);
-      soil.push( raw[SENSOR_KEY_MAP.soil]  != null ? parseFloat(Number(raw[SENSOR_KEY_MAP.soil]).toFixed(1))  : null);
-      light.push(raw[SENSOR_KEY_MAP.light] != null ? parseFloat(Number(raw[SENSOR_KEY_MAP.light]).toFixed(1)) : null);
+    for (const [key, rawKeys] of Object.entries(SENSOR_READING_KEYS)) {
+      parsed[key] = ordered.map(({ raw }) => {
+        const value = rawKeys.map(rawKey => raw?.[rawKey]).find(reading =>
+          typeof reading === 'number' || (typeof reading === 'string' && reading.trim() !== ''));
+        const number = Number(value);
+        return Number.isFinite(number) ? Number(number.toFixed(1)) : null;
+      });
+      parsed.quality[key] = ordered.map(({ quality }) => getSensorQualityFlag(quality, rawKeys));
     }
 
-    return { labels, temp, air, soil, light };
+    return parsed;
   }
 
   // =========================================================
   // LOAD CHARTS từ API (có fieldId)
   // =========================================================
-  async function loadChartsFromAPI(fieldId, rangeKey) {
+  async function loadChartsFromAPI(fieldId, rangeKey, range = getRangeInstants(rangeKey)) {
     ['temp', 'air', 'soil', 'light'].forEach(k => setCardLoading(k, true));
 
     try {
-      const { chartData, summaryData } = await fetchSensorData(fieldId, rangeKey);
-
-      const parsed = parseChartPoints(chartData.points || [], rangeKey);
+      const { readings, summaryData } = await fetchSensorData(fieldId, range);
+      const parsed = parseChartReadings(readings, rangeKey);
       currentChartData = parsed;
 
       // Render 4 biểu đồ
-      renderSensorChart('chartTemp',  'temp',  parsed.labels, parsed.temp);
-      renderSensorChart('chartAir',   'air',   parsed.labels, parsed.air);
-      renderSensorChart('chartSoil',  'soil',  parsed.labels, parsed.soil);
-      renderSensorChart('chartLight', 'light', parsed.labels, parsed.light);
+      renderSensorChart('chartTemp',  'temp',  parsed.labels, parsed.temp, parsed.quality.temp);
+      renderSensorChart('chartAir',   'air',   parsed.labels, parsed.air, parsed.quality.air);
+      renderSensorChart('chartSoil',  'soil',  parsed.labels, parsed.soil, parsed.quality.soil);
+      renderSensorChart('chartLight', 'light', parsed.labels, parsed.light, parsed.quality.light);
 
       // Cập nhật Summary (Min / Max / Avg)
       const stats = summaryData.statistics || {};
@@ -277,8 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
       updateStatsFromSummary('air',   stats[SENSOR_KEY_MAP.air]);
       updateStatsFromSummary('soil',  stats[SENSOR_KEY_MAP.soil]);
       updateStatsFromSummary('light', stats[SENSOR_KEY_MAP.light]);
-
-
+      return true;
     } catch (err) {
       console.error('[Sensors] Lỗi tải dữ liệu từ API:', err);
       const isCorsOrNetwork = err instanceof TypeError && err.message.includes('fetch');
@@ -287,6 +289,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         showToast('⚠️ Không thể tải dữ liệu cảm biến: ' + err.message);
       }
+      return false;
     } finally {
       ['temp', 'air', 'soil', 'light'].forEach(k => setCardLoading(k, false));
     }
@@ -295,19 +298,15 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   // LOAD CURRENT VALUE từ /latest API
   // =========================================================
-  function renderLatestValues({ raw = {}, measuredAt }) {
-    const values = {
-      temp: raw.air_temperature_c ?? raw.air_temperature ?? raw.temperature,
-      air: raw.air_humidity_pct ?? raw.air_humidity ?? raw.relativeHumidity,
-      soil: raw.soil_moisture_pct ?? raw.soil_moisture ?? raw.soilMoisture,
-      light: raw.light_lux ?? raw.light_intensity ?? raw.lightLux
-    };
-    for (const [key, value] of Object.entries(values)) {
+  function renderLatestValues({ raw, quality, measuredAt }) {
+    for (const [key, rawKeys] of Object.entries(SENSOR_READING_KEYS)) {
+      const value = rawKeys.map(rawKey => raw?.[rawKey]).find(reading => reading != null);
       const current = document.getElementById(`${key}Current`);
       const time = document.getElementById(`${key}Time`);
       if (current) current.textContent = value != null && Number.isFinite(Number(value))
         ? Number(Number(value).toFixed(1)) : '—';
       if (time) time.textContent = measuredAt ? formatUpdateTime(measuredAt) : '—';
+      renderSensorQualityBadge(document.getElementById(`${key}Quality`), quality, rawKeys);
     }
   }
 
@@ -388,42 +387,9 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    ['temp', 'air', 'soil', 'light'].forEach(k => setCardLoading(k, true));
     filterBtns.forEach(b => b.classList.remove('active'));
-
-    try {
-      const params = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=500`;
-      const [chartRes, summaryRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/fields/${fieldId}/chart?${params}`),
-        fetch(`${API_BASE_URL}/fields/${fieldId}/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
-      ]);
-
-      if (!chartRes.ok || !summaryRes.ok) throw new Error('API lỗi');
-
-      const chartData   = await chartRes.json();
-      const summaryData = await summaryRes.json();
-
-      const parsed = parseChartPoints(chartData.points || [], 'custom');
-      currentChartData = parsed;
-
-      renderSensorChart('chartTemp',  'temp',  parsed.labels, parsed.temp);
-      renderSensorChart('chartAir',   'air',   parsed.labels, parsed.air);
-      renderSensorChart('chartSoil',  'soil',  parsed.labels, parsed.soil);
-      renderSensorChart('chartLight', 'light', parsed.labels, parsed.light);
-
-      const stats  = summaryData.statistics || {};
-      updateStatsFromSummary('temp',  stats[SENSOR_KEY_MAP.temp]);
-      updateStatsFromSummary('air',   stats[SENSOR_KEY_MAP.air]);
-      updateStatsFromSummary('soil',  stats[SENSOR_KEY_MAP.soil]);
-      updateStatsFromSummary('light', stats[SENSOR_KEY_MAP.light]);
-
-
+    if (await loadChartsFromAPI(fieldId, 'custom', { from, to })) {
       showToast(`Đã tải dữ liệu từ ${fromVal} đến ${toVal}`);
-    } catch (err) {
-      console.error('[Sensors] Lỗi tải range tùy chỉnh:', err);
-      showToast('⚠️ Không thể tải dữ liệu cho khoảng thời gian này');
-    } finally {
-      ['temp', 'air', 'soil', 'light'].forEach(k => setCardLoading(k, false));
     }
   }
 
