@@ -18,6 +18,7 @@ from pymongo.errors import PyMongoError
 from physical_filter import PHYSICAL_LIMITS, physical_filter
 from quality_windows import QualityWindows, finite_number
 from rule_delivery import RuleDelivery
+from zscore import MODIFIED_ZSCORE_THRESHOLD, ZSCORE_THRESHOLD, modified_zscore, zscore
 
 TOPIC_FILTERS = ("greenhouse/field/+/gateway/telemetry", "greenhouse/field/+/telemetry")
 TOPIC = re.compile(r"greenhouse/field/([0-9a-fA-F]{24})/?gateway/telemetry")
@@ -75,6 +76,16 @@ def on_message(client, context, message):
     except (ValueError, OverflowError, RecursionError) as exc:
         LOG.warning("Invalid telemetry on %s: %s", message.topic, exc)
         return
+
+    for sensor, value in reading["raw"].items():
+        if reading["quality"][sensor] != "OK":
+            continue
+        history = windows.history(reading["field_id"], sensor)
+        z = zscore(value, history)
+        modified = modified_zscore(value, history)
+        if (z is not None and abs(z) > ZSCORE_THRESHOLD
+                and modified is not None and abs(modified) > MODIFIED_ZSCORE_THRESHOLD):
+            reading["quality"][sensor] = "ANOMALY"
 
     if delivery.store(reading):
         windows.update(reading)
