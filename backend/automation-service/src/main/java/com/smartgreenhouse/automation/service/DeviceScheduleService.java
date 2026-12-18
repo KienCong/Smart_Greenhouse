@@ -4,6 +4,7 @@ import com.smartgreenhouse.automation.dto.CreateScheduleRequest;
 import com.smartgreenhouse.automation.dto.DeviceCommandResponse;
 import com.smartgreenhouse.automation.model.DeviceActivity;
 import com.smartgreenhouse.automation.model.DeviceSchedule;
+import com.smartgreenhouse.automation.mqtt.MqttConnection;
 import com.smartgreenhouse.automation.repository.DeviceScheduleRepository;
 import org.bson.types.ObjectId;
 import org.springframework.dao.DataAccessException;
@@ -26,14 +27,17 @@ public class DeviceScheduleService {
     private final DeviceScheduleRepository repository;
     private final DeviceActivityService activityService;
     private final DeviceCommandService commandService;
+    private final MqttConnection mqttConnection;
 
     public DeviceScheduleService(
             DeviceScheduleRepository repository,
             DeviceActivityService activityService,
-            DeviceCommandService commandService) {
+            DeviceCommandService commandService,
+            MqttConnection mqttConnection) {
         this.repository = repository;
         this.activityService = activityService;
         this.commandService = commandService;
+        this.mqttConnection = mqttConnection;
     }
 
     public synchronized DeviceSchedule create(String fieldId, CreateScheduleRequest request) {
@@ -140,6 +144,9 @@ public class DeviceScheduleService {
     }
 
     private boolean publish(DeviceSchedule schedule, String action) {
+        if (!mqttConnection.isReady()) {
+            return false;
+        }
         DeviceCommandResponse response = commandService.sendScheduledCommand(
                 schedule.getFieldId(), schedule.getDeviceRef(), action);
         return "SENT".equals(response.source()) || "ACKNOWLEDGED".equals(response.source());

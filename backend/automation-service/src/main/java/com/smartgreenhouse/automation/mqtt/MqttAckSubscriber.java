@@ -2,8 +2,6 @@ package com.smartgreenhouse.automation.mqtt;
 
 import com.smartgreenhouse.automation.service.DeviceCommandService;
 import jakarta.annotation.PostConstruct;
-import org.eclipse.paho.client.mqttv3.MqttClient;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -13,29 +11,23 @@ import java.nio.charset.StandardCharsets;
 @Component
 public class MqttAckSubscriber {
 
-    private final MqttClient client;
+    private final MqttConnection connection;
     private final ObjectMapper mapper;
     private final DeviceCommandService service;
-    private final String prefix;
 
     public MqttAckSubscriber(
-            MqttClient client,
+            MqttConnection connection,
             ObjectMapper mapper,
-            DeviceCommandService service,
-            @Value("${mqtt.topic-prefix}") String prefix) {
+            DeviceCommandService service) {
 
-        this.client = client;
+        this.connection = connection;
         this.mapper = mapper;
         this.service = service;
-        this.prefix = prefix;
     }
 
     @PostConstruct
-    public void subscribe() throws Exception {
-
-        String topic = prefix + "/+/devices/+/ack";
-
-        client.subscribe(topic, 1, (receivedTopic, message) -> {
+    public void subscribe() {
+        connection.setAckListener((receivedTopic, message) -> {
             try {
                 String json = new String(
                         message.getPayload(),
