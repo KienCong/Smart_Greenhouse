@@ -32,14 +32,14 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card history-card">
         <div class="filter-pills" id="historyFilterPills">
           <button type="button" class="pill-btn active" data-filter="ALL" aria-pressed="true">Tất cả</button>
           <button type="button" class="pill-btn" data-filter="PUMP" aria-pressed="false">Máy bơm</button>
           <button type="button" class="pill-btn" data-filter="FAN" aria-pressed="false">Quạt</button>
         </div>
 
-        <div style="overflow-x:auto;">
+        <div class="table-container">
           <table class="data-table">
             <thead>
               <tr>
@@ -55,7 +55,7 @@
           </table>
         </div>
 
-        <p class="history-message" id="historyMessage" role="status">Đang tải lịch sử hoạt động…</p>
+        <p class="empty-state" id="historyMessage" role="status">Đang tải lịch sử hoạt động…</p>
         <nav class="pagination" id="historyPagination" aria-label="Phân trang lịch sử" hidden>
           <button type="button" class="page-num" id="historyPrevPage" aria-label="Trang trước" disabled>‹</button>
           <span class="page-num active" id="historyCurrentPage" aria-current="page">1</span>

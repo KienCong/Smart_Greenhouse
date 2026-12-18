@@ -39,3 +39,17 @@ body {
   min-height: 100vh;
   overflow-x: hidden;
 }
+
+button, input, select { font: inherit; }
+svg { flex-shrink: 0; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible, .switch input:focus-visible + .slider {
+  outline: 3px solid #60a5fa;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
+}
+
+[hidden] { display: none !important; }
+canvas { max-width: 100%; }

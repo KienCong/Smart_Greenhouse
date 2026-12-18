@@ -47,17 +47,17 @@ function renderOverviewSensorData({ raw, quality }, previousRaw) {
     const difference = Number((value - previous).toFixed(decimals));
     const element = document.getElementById(`${id}Value`);
     const delta = document.getElementById(`${id}Delta`);
-    element.textContent = Number.isFinite(value) ? `${value.toFixed(decimals)}${unit}` : '—';
+    element.textContent = Number.isFinite(value) ? value.toFixed(decimals) : '—';
     renderSensorQualityBadge(document.getElementById(`${id}Quality`), quality, keys);
     delta.classList.toggle('delta-increase', difference > 0);
     delta.classList.toggle('delta-decrease', difference < 0);
     if (!Number.isFinite(difference)) {
-      delta.textContent = '—';
+      delta.textContent = Number.isFinite(value) ? 'Chưa có lần đo trước' : 'Chưa có số đo';
     } else if (difference === 0) {
-      delta.textContent = 'Không đổi';
+      delta.textContent = 'Không đổi so với lần trước';
     } else {
       const direction = difference > 0 ? '↑' : '↓';
-      delta.textContent = `${direction} ${Math.abs(difference).toFixed(decimals)}${deltaUnit}`;
+      delta.textContent = `${direction} ${Math.abs(difference).toFixed(decimals)}${deltaUnit} so với lần trước`;
     }
   }
 }
@@ -182,10 +182,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const fanStatuses = document.querySelectorAll('[data-device-status="fan"]');
 
   function updateDeviceStatus(badges, isOn) {
-    const label = isOn == null ? 'CHƯA RÕ' : isOn ? 'ĐANG BẬT' : 'ĐANG TẮT';
+    const label = isOn == null ? 'Chưa rõ' : isOn ? 'Đang bật' : 'Đang tắt';
     for (const badge of badges) {
       if (badge.textContent !== label) badge.textContent = label;
       badge.classList.toggle('badge-green', Boolean(isOn));
+      badge.classList.toggle('badge-neutral', !isOn);
     }
   }
 
@@ -237,19 +238,20 @@ document.addEventListener('DOMContentLoaded', () => {
           }
           // Giới hạn cả khoảng cách giữa hai cột khi các nhóm nằm xa nhau.
           const gapPixels = smallestGap / range * chart.width;
-          const categoryPercentage = Math.min(0.8, 18 / gapPixels);
+          const categoryPercentage = Math.min(0.8, 30 / gapPixels);
           Object.assign(chart.data.datasets[0], { data: pump, categoryPercentage });
           Object.assign(chart.data.datasets[1], { data: fan, categoryPercentage });
         }
       }],
       options: {
         responsive: true,
+        animation: false,
         maintainAspectRatio: false,
         datasets: {
           bar: {
-            maxBarThickness: 8,
+            maxBarThickness: 14,
             minBarLength: 2,
-            borderRadius: 2,
+            borderRadius: 4,
             skipNull: true,
             clip: { left: 10, right: 10, top: 0, bottom: 0 }
           }
@@ -293,10 +295,12 @@ document.addEventListener('DOMContentLoaded', () => {
         scales: {
           y: {
             beginAtZero: true,
+            border: { display: false, dash: [4, 4] },
             ticks: {
               color: '#64748b',
-              padding: 12,
+              padding: 6,
               font: { size: 11 },
+              maxTicksLimit: 6,
               callback: (val) => `${OV_ACTIVITY_MINUTE_FORMAT.format(val)}p`
             },
             grid: {
@@ -368,9 +372,9 @@ document.addEventListener('DOMContentLoaded', () => {
         return false;
       }
 
-      chartContainer.hidden = false;
-      renderDeviceActivityChart(rangeStart, now, pump.sessions, fan.sessions);
       const hasActivity = pump.sessions.length > 0 || fan.sessions.length > 0;
+      chartContainer.hidden = !hasActivity;
+      if (hasActivity) renderDeviceActivityChart(rangeStart, now, pump.sessions, fan.sessions);
       showActivityMessage(hasActivity ? '' : 'Chưa có hoạt động thiết bị trong 24 giờ qua.');
       return true;
     } catch (err) {
@@ -400,7 +404,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       refreshBtn.disabled = false;
       refreshBtn.querySelector('span').textContent = 'Làm mới';
-      if (activityLoaded) showToast('Đã cập nhật dữ liệu hoạt động thiết bị');
+      showToast(activityLoaded ? 'Đã cập nhật hoạt động thiết bị' : activityMessage.textContent);
     });
   }
 

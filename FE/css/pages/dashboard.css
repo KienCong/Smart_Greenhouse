@@ -1,105 +1,117 @@
-/* ==========================================================================
-   Dashboard / Overview Page Styles (css/pages/dashboard.css)
-   ========================================================================== */
-
-/* 4 Metric Cards on Overview */
-.metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 18px;
-  margin-bottom: 22px;
-}
-
-.metric-card {
-  background: #ffffff;
+.overview-header {
+  background: #e8f3ff url('../greenhouse.svg') right bottom / auto 100% no-repeat;
+  border: 1px solid #d7e8f9;
   border-radius: var(--radius-lg);
-  padding: 18px 20px;
-  box-shadow: var(--shadow-sm);
-  border: 1px solid #edf2f7;
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
+  padding: 26px 30px;
 }
-
-.metric-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
+.overview-header .page-title { color: var(--sidebar-bg); }
+.overview-header .page-subtitle { color: #475d77; }
+.overview-header .btn { margin-top: 20px; }
+.section-heading, .metric-label, .metric-reading, .chart-legend, .device-heading, .device-usage {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+  gap: 10px;
 }
-
-.metric-icon.temp { background: #fef2f2; color: #ef4444; }
-.metric-icon.air-hum { background: #eff6ff; color: #2563eb; }
-.metric-icon.soil-hum { background: #fdf8f3; color: #a16207; }
-.metric-icon.light { background: #fefce8; color: #eab308; }
-
-.metric-info {
-  flex: 1;
-}
-
-.metric-label {
-  font-size: 13.5px;
+.section-heading { justify-content: space-between; margin-bottom: 14px; }
+.overview-header + section .section-heading { margin-top: 26px; }
+.section-heading h2 { font-size: 18px; letter-spacing: -.35px; }
+.section-heading a {
+  color: var(--primary);
+  font-size: 13px;
   font-weight: 600;
-  color: #334155;
-  margin-bottom: 6px;
+  text-decoration: none;
+  white-space: nowrap;
 }
-
-.metric-value {
-  font-size: 26px;
-  font-weight: 700;
-  color: #0f172a;
-  line-height: 1.15;
+.section-heading a::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 1.6px 1.6px 0 0;
+  transform: translateY(-1px) rotate(45deg);
+  margin: 0 3px 0 7px;
 }
+.section-heading a:hover { text-decoration: underline; }
 
+.metrics-grid, .activity-grid { display: grid; gap: var(--gap); }
+.metrics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: var(--gap); }
+.metric-card { padding: clamp(16px, 1.7cqi, 24px); }
+.metric-label { color: #334155; font-size: 14px; font-weight: 600; }
 .metric-reading {
-  display: flex;
+  margin: 13px 0 6px;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--text-muted);
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin-bottom: 8px;
 }
-
-.metric-quality {
-  padding: 3px 7px;
-  font-size: 11px;
-}
-
-.metric-delta {
-  font-size: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 4px;
-}
-
-.delta-value { color: #475569; font-weight: 600; }
+.metric-reading strong { font-size: 32px; color: #0f172a; letter-spacing: -1px; }
+.metric-reading .badge, .device-heading .badge { align-self: center; font-size: 11px; margin-left: auto; padding: 5px 8px; }
+.metric-delta { font-size: 12px; color: var(--text-muted); }
 .delta-increase { color: #15803d; }
 .delta-decrease { color: #b91c1c; }
-.delta-note { color: #64748b; }
 
-.chart-container {
-  position: relative;
-  height: 300px;
-  width: 100%;
+.activity-grid { grid-template-columns: minmax(0, 1.9fr) minmax(335px, 1fr); }
+.chart-legend { font-size: 12px; gap: 16px; color: #475569; margin-bottom: 22px; }
+.chart-legend span:first-child { margin-right: auto; color: var(--text-muted); }
+.chart-legend span + span::before {
+  display: inline-block;
+  margin-right: 6px;
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--accent);
 }
+.chart-container, .activity-panel .empty-state { position: relative; height: 222px; }
+.activity-panel .empty-state { border-top: 1px solid #f1f5f9; }
+.device-heading h3 { font-size: 14px; font-weight: 600; }
+.device-heading .metric-icon { width: 36px; height: 36px; border-radius: 10px; }
+.device-usage { justify-content: space-between; font-size: 13px; color: var(--text-muted); margin-top: 10px; }
+.device-usage strong { color: var(--text-main); }
+.device-summary { padding: 8px 0 20px; }
+.device-summary + .device-summary { border-top: 1px solid var(--border-color); padding-top: 20px; }
+.device-panel .btn { color: var(--primary); border-color: var(--info-border); }
+.device-panel .btn:hover { background: var(--info-bg); }
 
-.overview-device-state {
-  text-align: center;
+@container (max-width: 970px) {
+  .overview-header { background-size: 73% auto; }
+  .metric-card { padding: 14px; }
+  .metric-label { font-size: 13px; gap: 7px; }
+  .metric-label .metric-icon { width: 35px; height: 35px; }
 }
-
-.overview-device-state:not(.badge-green) {
-  background-color: #f1f5f9;
-  color: #475569;
+@container (max-width: 830px) {
+  .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-grid { grid-template-columns: 1fr; }
+  .overview-header { padding: 20px; background-size: 67% auto; }
 }
-
-/* Responsive */
-@media (max-width: 1024px) {
-  .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+@container (max-width: 600px) {
+  .overview-header { background-size: auto 106px; padding: 18px 16px 80px; background-position: right bottom; }
+  .overview-header .btn { margin-top: 12px; font-size: 12px; min-height: 35px; }
+  .metric-card { position: relative; }
+  .metric-label { flex-direction: column; align-items: start; }
+  .metric-label .metric-icon { width: 30px; height: 30px; }
+  .metric-label svg { width: 19px; }
+  .metric-reading { margin-top: 6px; font-size: 14px; }
+  .metric-reading strong { font-size: 25px; }
+  .metric-reading .badge {
+    position: absolute;
+    right: 9px;
+    top: 18px;
+    padding: 4px 5px;
+    font-size: 10px;
+  }
+  .metric-delta { font-size: 11px; line-height: 1.45; }
+  .section-heading h2 { font-size: 16px; }
+  .section-heading a { font-size: 12px; }
+  .chart-legend { gap: 9px; }
 }
-
-@media (max-width: 640px) {
-  .metrics-grid { grid-template-columns: 1fr; }
+@container (max-width: 340px) {
+  .metric-card { padding: 11px; }
+  .metric-label { font-size: 12px; }
+  .metric-reading .badge { top: 15px; right: 6px; }
+  .device-heading { gap: 6px; }
+  .device-heading h3 { font-size: 13px; }
 }

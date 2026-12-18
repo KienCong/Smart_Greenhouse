@@ -1,42 +1,7 @@
-/* ==========================================================================
-   Activity History Page Styles (css/pages/history.css)
-   ========================================================================== */
-
-.filter-pills {
-  display: flex;
-  gap: 10px;
-  margin: 16px 0 20px;
-  flex-wrap: wrap;
-}
-
-.pill-btn {
-  padding: 7px 16px;
-  border-radius: 20px;
-  border: none;
-  background: #f1f5f9;
-  color: #475569;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  transition: all 0.2s ease;
-}
-
-.pill-btn.active {
-  background: var(--primary);
-  color: #ffffff;
-}
-
-.history-message {
-  padding: 24px 16px 8px;
-  color: #64748b;
-  text-align: center;
-}
-
-#historyPagination[hidden] {
-  display: none;
-}
-
-#historyCurrentPage {
-  cursor: default;
+.history-card .filter-pills { margin-bottom: 20px; background: var(--bg-main); }
+.history-card .table-container { border-radius: var(--radius-md); }
+.history-card .data-table { line-height: 1.5; font-variant-numeric: tabular-nums; }
+#historyCurrentPage { cursor: default; }
+@container (max-width: 805px) {
+  .history-card .table-container { container-name: stacked; container-type: inline-size; }
 }

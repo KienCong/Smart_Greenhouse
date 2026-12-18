@@ -8,8 +8,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Mapping tab → deviceId quy ước chuẩn (khớp với firmware esp32_gateway & backend)
   const DEVICE_MAP = {
-    'tuoi-cay':      { id: 'PUMP_01', name: 'Máy bơm tưới', type: 'pump' },
-    'quat-thong-gio': { id: 'FAN_01',  name: 'Quạt thông gió', type: 'fan' }
+    'tuoi-cay':      { id: 'PUMP_01', name: 'Máy bơm tưới', type: 'pump', defaultMinutes: 5 },
+    'quat-thong-gio': { id: 'FAN_01',  name: 'Quạt thông gió', type: 'fan', defaultMinutes: 15 }
   };
 
   // Timer tự động ngắt theo tab
@@ -62,6 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const manualListTitle = document.getElementById('manualListTitle');
   const lblManualTime = document.getElementById('lblManualTime');
   const lblManualDuration = document.getElementById('lblManualDuration');
+  const durationInput = document.getElementById('manualDuration');
   const manualAlertDesc = document.getElementById('manualAlertDesc');
   const btnScheduleManual = document.getElementById('btnScheduleManual');
   const manualScheduleForm = document.getElementById('manualScheduleForm');
@@ -128,21 +129,33 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // Hai thiết bị dùng chung ô nhập nhưng lưu thời lượng thủ công riêng.
+  function saveManualDuration() {
+    if (!durationInput.validity.valid) return;
+    const state = getAppState();
+    state.manualDurationMinutes ??= {};
+    state.manualDurationMinutes[DEVICE_MAP[getActiveTab()].id] = durationInput.valueAsNumber;
+    saveAppState(state);
+  }
+
+  durationInput.addEventListener('change', saveManualDuration);
+
   // Cập nhật nhãn và mô tả khi chuyển tab ở chế độ MANUAL
   function updateManualTabLabels(tab) {
+    const device = DEVICE_MAP[tab];
+    durationInput.value = getAppState().manualDurationMinutes?.[device.id] ?? device.defaultMinutes;
+
     if (tab === 'quat-thong-gio') {
       if (ruleConfigTitle) ruleConfigTitle.textContent = 'Điều khiển quạt thủ công';
-      if (manualListTitle) manualListTitle.textContent = 'Danh sách lịch quạt thủ công';
+      if (manualListTitle) manualListTitle.textContent = 'Lịch quạt thủ công';
       if (lblManualTime) lblManualTime.textContent = 'Thời điểm bật quạt';
       if (lblManualDuration) lblManualDuration.textContent = 'Thời gian chạy quạt (phút)';
       if (manualAlertDesc) {
         manualAlertDesc.textContent = 'Quạt thông gió đang ở chế độ thủ công. Bạn có thể kích hoạt chạy ngay hoặc hẹn giờ thực thi độc lập với cảm biến nhiệt độ.';
       }
-      const durInput = document.getElementById('manualDuration');
-      if (durInput && Number(durInput.value) <= 5) durInput.value = 15;
     } else {
       if (ruleConfigTitle) ruleConfigTitle.textContent = 'Điều khiển tưới thủ công';
-      if (manualListTitle) manualListTitle.textContent = 'Danh sách lịch tưới thủ công';
+      if (manualListTitle) manualListTitle.textContent = 'Lịch tưới thủ công';
       if (lblManualTime) lblManualTime.textContent = 'Thời điểm tưới';
       if (lblManualDuration) lblManualDuration.textContent = 'Thời gian tưới (phút)';
       if (manualAlertDesc) {
@@ -156,8 +169,10 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.tab;
       if (tab !== getActiveTab()) setManualScheduleOpen(false);
-      tabBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      tabBtns.forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', b === btn);
+      });
       updateManualTabLabels(tab);
       updateRunButtonUI();
       loadManualSchedules();
@@ -309,6 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const from = Math.min((currentPage - 1) * PAGE_SIZE + 1, totalItems);
     const to   = Math.min(currentPage * PAGE_SIZE, totalItems);
+    infoEl.textContent = `${from}–${to} trong ${totalItems} lịch`;
 
     // Vô hiệu hóa nút Trước / Tiếp
     if (prevBtn) prevBtn.disabled = currentPage <= 1;
@@ -395,10 +411,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
       return `
         <tr>
-          <td><strong style="color:#1e293b;">${item.scheduledTime}</strong></td>
-          <td>${item.durationMinutes == null ? '—' : item.durationMinutes + ' phút'}</td>
-          <td>${badgeHtml}</td>
-          <td style="text-align:right;">${actionHtml}</td>
+          <td data-label="Thời điểm"><strong style="color:#1e293b;">${item.scheduledTime}</strong></td>
+          <td data-label="Thời lượng">${item.durationMinutes == null ? '—' : item.durationMinutes + ' phút'}</td>
+          <td data-label="Trạng thái">${badgeHtml}</td>
+          <td data-label="Thao tác" style="text-align:right;">${actionHtml}</td>
         </tr>
       `;
     }).join('');
@@ -503,7 +519,8 @@ document.addEventListener('DOMContentLoaded', () => {
       event.preventDefault();
       const activeTab = getActiveTab();
       const currentDevice = DEVICE_MAP[activeTab];
-      const durationVal = Number(document.getElementById('manualDuration')?.value) || 5;
+      if (!durationInput.reportValidity()) return;
+      const durationVal = durationInput.valueAsNumber;
       const timeVal = manualScheduleTimeInput.value;
 
       if (!timeVal) {
@@ -586,8 +603,8 @@ document.addEventListener('DOMContentLoaded', () => {
         await stopActiveDevice();
       } else {
         // ĐANG TẮT: Mở modal xác nhận kích hoạt
-        const currentDevice = DEVICE_MAP[activeTab];
-        const durationVal = Number(document.getElementById('manualDuration')?.value) || 5;
+        if (!durationInput.reportValidity()) return;
+        const durationVal = durationInput.valueAsNumber;
         const stateObj = getAppState();
 
         if (modalZoneName) modalZoneName.textContent = stateObj.selectedZone || 'Nhà kính số 1';
@@ -603,13 +620,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (modalDurationText) modalDurationText.textContent = `${durationVal} phút`;
-        if (runNowModal) runNowModal.classList.add('show');
+        runNowModal?.showModal();
       }
     });
   }
 
   function closeModal() {
-    if (runNowModal) runNowModal.classList.remove('show');
+    runNowModal?.close();
   }
 
   if (modalCancelBtn) modalCancelBtn.addEventListener('click', closeModal);
@@ -625,7 +642,8 @@ document.addEventListener('DOMContentLoaded', () => {
       closeModal();
       const activeTab = getActiveTab();
       const currentDevice = DEVICE_MAP[activeTab];
-      const durationVal = Number(document.getElementById('manualDuration')?.value) || 5;
+      saveManualDuration();
+      const durationVal = durationInput.valueAsNumber;
 
       showToast(`Đang gửi lệnh kích hoạt ${currentDevice.name.toLowerCase()} xuống thiết bị...`);
 

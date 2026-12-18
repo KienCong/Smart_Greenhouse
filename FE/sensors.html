@@ -12,7 +12,7 @@
       document.documentElement.classList.add('sidebar-collapsed');
     }
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 
 <body>
@@ -28,25 +28,10 @@
     <main class="content-area">
       <div class="page-header">
         <div>
-          <h1 class="page-title">Lịch sử dữ liệu cảm biến</h1>
-          <p class="page-subtitle">Xem và phân tích dữ liệu cảm biến theo thời gian</p>
+          <h1 class="page-title">Dữ liệu cảm biến</h1>
+          <p class="page-subtitle">Theo dõi số đo mới nhất và so sánh biến động theo thời gian</p>
         </div>
-      </div>
-
-      <div class="toolbar-row">
-        <div class="time-filter-group">
-          <button type="button" class="time-btn-pill" data-range="24h">24 giờ qua</button>
-          <button type="button" class="time-btn-pill active" data-range="7d">7 ngày qua</button>
-          <button type="button" class="time-btn-pill" data-range="30d">30 ngày qua</button>
-          <div class="date-range-box">
-            <span style="color:#94a3b8; font-size:12px;">Tùy chỉnh:</span>
-            <input type="date" id="sensorStartDate" value="2025-04-21">
-            <span style="color:#94a3b8;">–</span>
-            <input type="date" id="sensorEndDate" value="2025-04-28">
-          </div>
-        </div>
-
-        <div style="display:flex; align-items:center; gap:10px;">
+        <div class="sensor-actions">
           <button class="btn btn-outline" id="refreshSensorsBtn" title="Làm mới dữ liệu">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path>
@@ -54,146 +39,128 @@
             </svg>
             <span>Làm mới</span>
           </button>
-          <button class="btn btn-outline" id="exportSensorBtn" title="Tải file CSV">
+          <button class="btn btn-primary" id="exportSensorBtn" disabled title="Tải file CSV">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="7 10 12 15 17 10" />
               <line x1="12" y1="15" x2="12" y2="3" />
             </svg>
-            <span>Xuất dữ liệu</span>
+            <span>Xuất CSV</span>
           </button>
         </div>
       </div>
 
-      <div class="sensor-quality-legend" role="group" aria-label="Chú giải chất lượng số đo">
-        <span class="badge badge-green">OK</span>
-        <span class="badge badge-yellow">INVALID</span>
-        <span class="badge badge-red">ANOMALY</span>
+      <div class="toolbar-row">
+        <div class="time-filter-group" role="group" aria-label="Khoảng thời gian">
+          <button type="button" class="time-btn-pill" data-range="24h">24 giờ qua</button>
+          <button type="button" class="time-btn-pill active" data-range="7d">7 ngày qua</button>
+          <button type="button" class="time-btn-pill" data-range="30d">30 ngày qua</button>
+        </div>
+        <div class="date-range-box">
+          <input type="date" id="sensorStartDate" aria-label="Từ ngày">
+          <span>–</span>
+          <input type="date" id="sensorEndDate" aria-label="Đến ngày">
+        </div>
+        <div class="sensor-quality-legend" role="group" aria-label="Chất lượng số đo">
+          <span title="OK">Hợp lệ</span>
+          <span title="INVALID">Không hợp lệ</span>
+          <span title="ANOMALY">Bất thường</span>
+        </div>
       </div>
+      <p id="sensorMessage" role="status" class="info-alert" hidden></p>
       <div class="sensor-history-list">
-        <!-- Card 1: Nhiệt độ không khí (Cassava color: #ff4d4f) -->
-        <div class="sensor-history-card">
+        <section class="card sensor-history-card temp">
           <div class="sensor-card-header">
-            <div class="sensor-card-title-group">
-              <div class="sensor-card-icon-box" style="color:#ff4d4f; background:rgba(255,77,79,0.08);">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M15 13V5c0-1.66-1.34-3-3-3S9 3.34 9 5v8c-1.21.91-2 2.37-2 4 0 2.76 2.24 5 5 5s5-2.24 5-5c0-1.63-.79-3.09-2-4z" />
-                </svg>
-              </div>
-              <div>
-                <div class="sensor-card-name">Nhiệt độ không khí</div>
-                <div class="sensor-card-unit-label">Cảm biến nhiệt độ môi trường trạm quan trắc (SHT30)</div>
-              </div>
+            <div class="metric-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.5 13.8V5a3 3 0 0 0-6 0v8.8a5 5 0 1 0 6 0ZM11.5 10v7M18 6h2m-2 4h1"/><circle cx="11.5" cy="17.5" r="1" fill="currentColor"/></svg></div>
+            <div>
+              <h2 class="sensor-card-name">Nhiệt độ không khí</h2>
+              <span class="sensor-model">SHT30</span>
             </div>
-            <div class="sensor-card-val-badge" style="color:#ff4d4f;">
-              <span id="tempCurrent">28.4</span>
-              <span class="sensor-card-val-unit">°C</span>
-              <span class="badge badge-neutral sensor-card-quality" id="tempQuality">—</span>
-            </div>
+            <span class="badge badge-neutral" id="tempQuality" hidden></span>
           </div>
-          <div class="sensor-stats-bar">
-            <div class="sensor-stats-bar-item">Thấp nhất: <strong id="tempMin">23.1 °C</strong></div>
-            <div class="sensor-stats-bar-item">Cao nhất: <strong id="tempMax">34.2 °C</strong></div>
-            <div class="sensor-stats-bar-item">Trung bình: <strong id="tempAvg">27.6 °C</strong></div>
-            <div class="sensor-stats-bar-item" style="margin-left:auto; color:#94a3b8;">Cập nhật: <span id="tempTime">28/04/2025 10:24</span></div>
+          <div class="sensor-reading">
+            <strong><span id="tempCurrent">—</span> <small>°C</small></strong>
+            <span class="sensor-update">Cập nhật <span id="tempTime">—</span></span>
           </div>
           <div class="sensor-chart-box">
-            <canvas id="chartTemp"></canvas>
-          </div>
-        </div>
-
-        <!-- Card 2: Độ ẩm không khí (Cassava color: #1890ff) -->
-        <div class="sensor-history-card">
-          <div class="sensor-card-header">
-            <div class="sensor-card-title-group">
-              <div class="sensor-card-icon-box" style="color:#1890ff; background:rgba(24,144,255,0.08);">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-                </svg>
-              </div>
-              <div>
-                <div class="sensor-card-name">Độ ẩm không khí</div>
-                <div class="sensor-card-unit-label">Độ ẩm tương đối môi trường nhà kính (SHT30)</div>
-              </div>
-            </div>
-            <div class="sensor-card-val-badge" style="color:#1890ff;">
-              <span id="airCurrent">72.3</span>
-              <span class="sensor-card-val-unit">%</span>
-              <span class="badge badge-neutral sensor-card-quality" id="airQuality">—</span>
-            </div>
+            <canvas id="chartTemp" role="img" aria-label="Biểu đồ nhiệt độ không khí"></canvas>
+            <p class="empty-state" id="tempMessage">Đang tải…</p>
           </div>
           <div class="sensor-stats-bar">
-            <div class="sensor-stats-bar-item">Thấp nhất: <strong id="airMin">56.2 %</strong></div>
-            <div class="sensor-stats-bar-item">Cao nhất: <strong id="airMax">92.1 %</strong></div>
-            <div class="sensor-stats-bar-item">Trung bình: <strong id="airAvg">70.8 %</strong></div>
-            <div class="sensor-stats-bar-item" style="margin-left:auto; color:#94a3b8;">Cập nhật: <span id="airTime">28/04/2025 10:24</span></div>
+            <div>Thấp nhất<strong id="tempMin">—</strong></div>
+            <div>Trung bình<strong id="tempAvg">—</strong></div>
+            <div>Cao nhất<strong id="tempMax">—</strong></div>
+          </div>
+        </section>
+        <section class="card sensor-history-card air">
+          <div class="sensor-card-header">
+            <div class="metric-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2c-2 4-7.5 8-7.5 12.5a7.5 7.5 0 1 0 15 0C19.5 10 14 6 12 2Z"/><path d="M8 14.5a4 4 0 0 0 3 4"/></svg></div>
+            <div>
+              <h2 class="sensor-card-name">Độ ẩm không khí</h2>
+              <span class="sensor-model">SHT30</span>
+            </div>
+            <span class="badge badge-neutral" id="airQuality" hidden></span>
+          </div>
+          <div class="sensor-reading">
+            <strong><span id="airCurrent">—</span> <small>%</small></strong>
+            <span class="sensor-update">Cập nhật <span id="airTime">—</span></span>
           </div>
           <div class="sensor-chart-box">
-            <canvas id="chartAir"></canvas>
-          </div>
-        </div>
-
-        <!-- Card 3: Độ ẩm đất (Cassava color: #13c2c2) -->
-        <div class="sensor-history-card">
-          <div class="sensor-card-header">
-            <div class="sensor-card-title-group">
-              <div class="sensor-card-icon-box" style="color:#13c2c2; background:rgba(19,194,194,0.08);">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 3L4 14a8 8 0 0 0 16 0L12 3z" />
-                </svg>
-              </div>
-              <div>
-                <div class="sensor-card-name">Độ ẩm đất trồng</div>
-                <div class="sensor-card-unit-label">Cảm biến độ ẩm đất điện dung tầng rễ (Capacitive v2)</div>
-              </div>
-            </div>
-            <div class="sensor-card-val-badge" style="color:#08979c;">
-              <span id="soilCurrent">42.7</span>
-              <span class="sensor-card-val-unit">%</span>
-              <span class="badge badge-neutral sensor-card-quality" id="soilQuality">—</span>
-            </div>
+            <canvas id="chartAir" role="img" aria-label="Biểu đồ độ ẩm không khí"></canvas>
+            <p class="empty-state" id="airMessage">Đang tải…</p>
           </div>
           <div class="sensor-stats-bar">
-            <div class="sensor-stats-bar-item">Thấp nhất: <strong id="soilMin">22.3 %</strong></div>
-            <div class="sensor-stats-bar-item">Cao nhất: <strong id="soilMax">68.9 %</strong></div>
-            <div class="sensor-stats-bar-item">Trung bình: <strong id="soilAvg">41.5 %</strong></div>
-            <div class="sensor-stats-bar-item" style="margin-left:auto; color:#94a3b8;">Cập nhật: <span id="soilTime">28/04/2025 10:24</span></div>
+            <div>Thấp nhất<strong id="airMin">—</strong></div>
+            <div>Trung bình<strong id="airAvg">—</strong></div>
+            <div>Cao nhất<strong id="airMax">—</strong></div>
+          </div>
+        </section>
+        <section class="card sensor-history-card soil">
+          <div class="sensor-card-header">
+            <div class="metric-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 19v-5C12 7 4 8 3 8c0 4 2 7 9 7Zm0-3c0-9 3-12 10-12 0 6-3 9-10 9M2 21q10-4 20 0"/></svg></div>
+            <div>
+              <h2 class="sensor-card-name">Độ ẩm đất</h2>
+              <span class="sensor-model">Capacitive v2</span>
+            </div>
+            <span class="badge badge-neutral" id="soilQuality" hidden></span>
+          </div>
+          <div class="sensor-reading">
+            <strong><span id="soilCurrent">—</span> <small>%</small></strong>
+            <span class="sensor-update">Cập nhật <span id="soilTime">—</span></span>
           </div>
           <div class="sensor-chart-box">
-            <canvas id="chartSoil"></canvas>
-          </div>
-        </div>
-
-        <!-- Card 4: Cường độ ánh sáng (Cassava color: #faad14) -->
-        <div class="sensor-history-card">
-          <div class="sensor-card-header">
-            <div class="sensor-card-title-group">
-              <div class="sensor-card-icon-box" style="color:#d48806; background:rgba(250,173,20,0.12);">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                  <circle cx="12" cy="12" r="5" />
-                </svg>
-              </div>
-              <div>
-                <div class="sensor-card-name">Cường độ ánh sáng / Bức xạ</div>
-                <div class="sensor-card-unit-label">Cảm biến quang thông lượng mặt trời (BH1750)</div>
-              </div>
-            </div>
-            <div class="sensor-card-val-badge" style="color:#d48806;">
-              <span id="lightCurrent">562</span>
-              <span class="sensor-card-val-unit">lux</span>
-              <span class="badge badge-neutral sensor-card-quality" id="lightQuality">—</span>
-            </div>
+            <canvas id="chartSoil" role="img" aria-label="Biểu đồ độ ẩm đất"></canvas>
+            <p class="empty-state" id="soilMessage">Đang tải…</p>
           </div>
           <div class="sensor-stats-bar">
-            <div class="sensor-stats-bar-item">Thấp nhất: <strong id="lightMin">120 lux</strong></div>
-            <div class="sensor-stats-bar-item">Cao nhất: <strong id="lightMax">985 lux</strong></div>
-            <div class="sensor-stats-bar-item">Trung bình: <strong id="lightAvg">564 lux</strong></div>
-            <div class="sensor-stats-bar-item" style="margin-left:auto; color:#94a3b8;">Cập nhật: <span id="lightTime">28/04/2025 10:24</span></div>
+            <div>Thấp nhất<strong id="soilMin">—</strong></div>
+            <div>Trung bình<strong id="soilAvg">—</strong></div>
+            <div>Cao nhất<strong id="soilMax">—</strong></div>
+          </div>
+        </section>
+        <section class="card sensor-history-card light">
+          <div class="sensor-card-header">
+            <div class="metric-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.3 4.3l2 2m11.4 11.4 2 2M4.3 19.7l2-2M17.7 6.3l2-2"/></svg></div>
+            <div>
+              <h2 class="sensor-card-name">Cường độ ánh sáng</h2>
+              <span class="sensor-model">BH1750</span>
+            </div>
+            <span class="badge badge-neutral" id="lightQuality" hidden></span>
+          </div>
+          <div class="sensor-reading">
+            <strong><span id="lightCurrent">—</span> <small>lux</small></strong>
+            <span class="sensor-update">Cập nhật <span id="lightTime">—</span></span>
           </div>
           <div class="sensor-chart-box">
-            <canvas id="chartLight"></canvas>
+            <canvas id="chartLight" role="img" aria-label="Biểu đồ cường độ ánh sáng"></canvas>
+            <p class="empty-state" id="lightMessage">Đang tải…</p>
           </div>
-        </div>
+          <div class="sensor-stats-bar">
+            <div>Thấp nhất<strong id="lightMin">—</strong></div>
+            <div>Trung bình<strong id="lightAvg">—</strong></div>
+            <div>Cao nhất<strong id="lightMax">—</strong></div>
+          </div>
+        </section>
       </div>
     </main>
   </div>
