@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#e8f3ff"/><stop offset="1" stop-color="#f2fbff"/>
+    </linearGradient>
+    <linearGradient id="haze">
+      <stop stop-color="#e8f3ff"/><stop offset=".4" stop-color="#e8f3ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".2" y2="1">
+      <stop stop-color="#74bde7"/><stop offset="1" stop-color="#ddf3fb"/>
+    </linearGradient>
+    <linearGradient id="roof" x2=".35" y2="1">
+      <stop stop-color="#ecfeff"/><stop offset="1" stop-color="#87cdf5"/>
+    </linearGradient>
+    <linearGradient id="hill" x2="0" y2="1">
+      <stop stop-color="#99d99e"/><stop offset="1" stop-color="#4cbda9"/>
+    </linearGradient>
+    <path id="cloud" fill="white" opacity=".8" d="M0 0q1-10 18-8c8-20 41-19 47 1q21-3 24 7"/>
+    <g id="tree">
+      <path d="M0 0C-28-1-8-72 0-73 12-73 28-1 0 0Z" fill="currentColor"/>
+      <path d="M0 18v-66m-8 13 8 9 8-12M0-9l11-12" stroke="#1a7c86" stroke-opacity=".5" stroke-width="1.6"/>
+    </g>
+    <g id="bush">
+      <path d="M0 0q-15-8-19-25 13 2 18 14-4-16 1-27 9 6 6 25 7-14 16-14Q21-8 4 0" fill="currentColor"/>
+      <path d="m1 0 1-26M0 0l-12-17M3 0l12-18" stroke="#f4ffe3" stroke-opacity=".45"/>
+    </g>
+    <pattern id="plants" width="33" height="41" patternUnits="userSpaceOnUse">
+      <use href="#bush" transform="translate(16 41) scale(.8)" color="#309978"/>
+      <use href="#bush" transform="translate(26 41) scale(.52)" color="#83ca76"/>
+    </pattern>
+    <g id="house" stroke="#4994ba" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M0 84V29L48 0h142l46 29v55z" fill="url(#glass)"/>
+      <path d="M48 0h142l46 29H96z" fill="url(#roof)"/>
+      <path d="m48 0 48 29v55H0V29z" fill="#c4ecfa"/>
+      <path d="M0 84V52h236v32Z" fill="url(#plants)" stroke="none"/>
+      <path d="M6 50 36 18v16L6 64zm66-19L51 53l-2 9 23-25zm43-20h22l31 18h-21zm56 29h11l-22 29h-11zm20 0h4l-22 29h-4z" fill="white" opacity=".37" stroke="none"/>
+      <path d="M0 30h236M0 43h236M24 16v68m48-68v68M48 0v29M96 29v55m-20-84 48 29v55M104 0l48 29v55M132 0l48 29v55M160 0l48 29v55" stroke-width="2.6" stroke="#f4fdff"/>
+      <path d="M0 84V29L48 0h142l46 29v55zM0 31h236M48 0l48 29v55" stroke-width="2"/>
+      <path d="M34 84V40h28v44" fill="#548fb1" stroke="white" stroke-width="3"/>
+      <path d="M48 40v44M35 52h26" stroke="#b9edff" stroke-width="2"/>
+      <path d="M0 84h236" stroke="#447da4" stroke-width="5"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h760v190H0z"/>
+  <circle cx="597" cy="48" r="38" fill="#fffae1" opacity=".46"/>
+  <circle cx="597" cy="48" r="29" fill="#fff6c9"/>
+  <use href="#cloud" x="194" y="68"/>
+  <use href="#cloud" transform="translate(292 36) scale(.66)"/>
+  <use href="#cloud" transform="translate(617 50) scale(.85)"/>
+  <use href="#cloud" transform="translate(453 28) scale(.42)"/>
+  <path d="M0 135Q160 66 275 107T531 95Q675 25 760 67v123H0" fill="#b0d8ef"/>
+  <path d="M0 135Q198 128 280 91T517 113Q648 41 760 90v100H0" fill="#88c7d8"/>
+  <path d="M0 162Q149 90 251 115T456 126Q614 121 760 83V190H0Z" fill="#8fd3bc"/>
+  <use href="#tree" x="682" y="127" color="#4daea1"/>
+  <use href="#tree" transform="translate(710 126) scale(.7)" color="#77c39c"/>
+  <use href="#tree" transform="translate(293 133) scale(.85)" color="#50b6aa"/>
+  <use href="#tree" transform="translate(261 135) scale(.54)" color="#6ec29e"/>
+  <use href="#tree" transform="translate(321 126) scale(1.04)" color="#83c899"/>
+  <path d="M0 162Q177 104 411 130T760 111v79H0" fill="url(#hill)"/>
+  <use href="#house" transform="translate(486 78) scale(.82 .68)"/>
+  <use href="#house" transform="translate(337 49) scale(1.16 1.15)"/>
+  <path fill="#a7d779" d="M0 145q195-17 372 5t388-26v66H0"/>
+  <path fill="#6dc486" d="M0 181q195-69 410-18t350-21v48H0"/>
+  <path d="M235 190q58-27 136-32m-50 32 69-32m20 33 4-34m114 33-76-33m168 33-143-33m230 33q-99-24-196-34" stroke="#dded92" stroke-width="11"/>
+  <path fill="#36ad90" d="M472 190q155-64 288-64v64"/>
+  <path fill="#188a83" d="M590 190q91-42 170-38v38"/>
+  <use href="#bush" x="302" y="157" color="#239982"/>
+  <use href="#bush" transform="translate(326 157) scale(.7)" color="#60b764"/>
+  <use href="#bush" transform="translate(712 198) scale(2.2)" color="#107a78"/>
+  <use href="#bush" transform="translate(740 209) scale(1.9)" color="#35ad85"/>
+  <use href="#bush" transform="translate(665 207) scale(1.6)" color="#50c48d"/>
+  <use href="#bush" transform="translate(245 202) scale(1.75)" color="#35a98b"/>
+  <use href="#bush" transform="translate(276 202) scale(1.25)" color="#228f7c"/>
+  <path d="M366 34q5-2 9 4 2-7 9-7m9-13q4-1 7 3 2-5 6-5" stroke="#68a6cd" stroke-width="2" stroke-linecap="round"/>
+  <path fill="url(#haze)" d="M0 0h760v190H0z"/>
+</svg>

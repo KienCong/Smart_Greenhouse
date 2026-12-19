@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const nextButton = document.getElementById('historyNextPage');
   const pills = document.querySelectorAll('#historyFilterPills .pill-btn');
 
+  const headings = Array.from(tbody.closest('table').querySelectorAll('th'), th => th.textContent);
   const PAGE_SIZE = 10;
   const dateFormat = new Intl.DateTimeFormat('vi-VN', {
     dateStyle: 'short',
@@ -59,6 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const row = document.createElement('tr');
     for (const [label, badgeClass] of columns) {
       const cell = row.insertCell();
+      cell.dataset.label = headings[cell.cellIndex];
       if (badgeClass) {
         const badge = document.createElement('span');
         badge.className = `badge ${badgeClass}`;

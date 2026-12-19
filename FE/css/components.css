@@ -7,8 +7,9 @@
   background: var(--card-bg);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  border: 1px solid #edf2f7;
-  padding: 20px 22px;
+  border: 1px solid var(--border-color);
+  min-width: 0;
+  padding: clamp(16px, 2cqi, 24px);
 }
 
 .card-title {
@@ -22,6 +23,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   margin-bottom: 18px;
 }
 
@@ -31,7 +34,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 9px 18px;
+  padding: 9px 15px;
+  min-height: 40px;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
@@ -53,13 +57,14 @@
 
 .btn-outline {
   background-color: #ffffff;
-  border-color: #cbd5e1;
-  color: #186ade;
+  border-color: #d7e0eb;
+  color: #334155;
 }
 
 .btn-outline:hover {
   background-color: #f8fafc;
-  border-color: #186ade;
+  color: var(--primary);
+  border-color: var(--primary);
 }
 
 .btn-block {
@@ -111,12 +116,15 @@
   font-size: 14px;
   color: #1e293b;
   font-family: inherit;
+  min-width: 0;
+  min-height: 42px;
   outline: none;
   transition: border-color 0.2s;
 }
 
 .select-input:focus, .text-input:focus {
   border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--info-bg);
 }
 
 /* ================= TOGGLE SWITCH ================= */
@@ -264,6 +272,8 @@ input:checked + .slider:before {
 /* ================= TOAST NOTIFICATION ================= */
 .toast-box {
   position: fixed;
+  max-width: calc(100% - 48px);
+  overflow-wrap: anywhere;
   bottom: 24px;
   right: 24px;
   background: #0f172a;
@@ -283,4 +293,99 @@ input:checked + .slider:before {
 .toast-box.show {
   opacity: 1;
   transform: translateY(0);
+}
+
+.btn:disabled, input:disabled + .slider { opacity: .6; cursor: not-allowed; }
+.text-input:disabled { background: #f8fafc; color: var(--text-muted); }
+.table-container { overflow-x: auto; }
+.data-table tbody tr:hover { background: #f8fbff; }
+.data-table tbody tr:last-child td { border: 0; }
+.data-table th, .badge { white-space: nowrap; }
+
+/* Sensor and device symbols */
+.metric-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: color-mix(in srgb, currentColor 10%, white);
+}
+.temp { --accent: #ef4444; }
+.air, .pump { --accent: #187aee; }
+.soil { --accent: #0aa5a5; }
+.light { --accent: #e99a0a; }
+.fan { --accent: #f58015; }
+.metric-icon svg { width: 23px; height: 23px; }
+
+.filter-pills, .time-filter-group {
+  width: fit-content;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: white;
+}
+.time-btn-pill, .pill-btn {
+  flex: auto;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 15px;
+  border-radius: 7px;
+}
+.time-btn-pill:hover, .pill-btn:hover { background: var(--info-bg); }
+.time-btn-pill.active, .pill-btn.active { color: white; background: var(--primary); }
+
+.empty-state:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  min-height: 175px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  padding: 16px;
+}
+.empty-state::before {
+  content: "";
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--bg-main) url('chart.svg') center / 24px no-repeat;
+}
+
+@media (max-width: 600px) {
+  .text-input { font-size: 16px; }
+  .time-filter-group, .filter-pills { width: 100%; }
+  .time-btn-pill, .pill-btn { padding: 11px 4px; font-size: 12px; }
+}
+
+/* Narrow tables keep each value next to its column heading. */
+@container stacked (min-width: 0px) {
+  .data-table, .data-table tbody { display: block; }
+  .data-table thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .data-table tr { display: block; padding: 10px 0; }
+  .data-table tr + tr { border-top: 1px solid var(--border-color); }
+  .data-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    border: 0;
+    text-align: right;
+    font-size: 13px;
+    padding: 6px 2px;
+  }
+  .data-table td[data-label]::before { content: attr(data-label); flex: none; color: var(--text-muted); }
+  .data-table td[colspan] { justify-content: center; }
 }

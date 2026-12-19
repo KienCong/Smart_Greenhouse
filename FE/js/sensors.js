@@ -5,14 +5,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   const API_BASE_URL = `${apiGatewayOrigin}/api/telemetry`;
 
-  // Mapping key backend (raw map) → key frontend
-  // const SENSOR_KEY_MAP = {
-  //   temp:  'air_temperature',
-  //   air:   'air_humidity',
-  //   soil:  'soil_moisture',
-  //   light: 'light_intensity'
-  // };
-
   const SENSOR_KEY_MAP = {
     temp:  'temperature',
     air:   'relativeHumidity',
@@ -39,18 +31,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   function getRangeInstants(rangeKey) {
     const now = new Date();
-    const to = now.toISOString();
-    let from;
-    if (rangeKey === '24h') {
-      from = new Date(now - 24 * 60 * 60 * 1000).toISOString();
-    } else if (rangeKey === '7d') {
-      from = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
-    } else if (rangeKey === '30d') {
-      from = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
-    } else {
-      from = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
-    }
-    return { from, to };
+    const days = { '24h': 1, '7d': 7, '30d': 30 }[rangeKey];
+    const from = new Date(now - days * 86400000);
+    return { from: from.toISOString(), to: now.toISOString() };
   }
 
   // =========================================================
@@ -94,23 +77,21 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   // RENDER CHART
   // =========================================================
-  function renderSensorChart(canvasId, typeKey, labels, data, quality) {
+  function renderSensorChart(canvasId, typeKey, readings) {
     const canvas = document.getElementById(canvasId);
     if (!canvas || !window.Chart) return;
     const ctx = canvas.getContext('2d');
     const theme = SENSOR_THEMES[typeKey];
 
-    if (chartInstances[canvasId]) {
-      chartInstances[canvasId].destroy();
-    }
-
+    const data = readings[typeKey];
+    const quality = readings.quality[typeKey];
     const gradientBg = createGradient(ctx, theme.color);
     const pointColors = quality.map(flag => SENSOR_QUALITY_STYLES.get(flag)?.point ?? '#64748b');
 
     chartInstances[canvasId] = new Chart(ctx, {
       type: 'line',
       data: {
-        labels,
+        labels: readings.labels,
         datasets: [{
           label: theme.name,
           data,
@@ -119,7 +100,11 @@ document.addEventListener('DOMContentLoaded', () => {
           borderWidth: 2.2,
           fill: true,
           tension: 0.35,
-          pointRadius: 3,
+          pointRadius: quality.map((flag, index) => {
+            if (flag === 'INVALID' || flag === 'ANOMALY') return 3;
+            const isolated = data[index - 1] == null && data[index + 1] == null;
+            return data.length > 32 && !isolated ? 0 : 2.5;
+          }),
           pointBackgroundColor: pointColors,
           pointBorderColor: '#ffffff',
           pointBorderWidth: 1,
@@ -131,6 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
       },
       options: {
         responsive: true,
+        animation: false,
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
@@ -146,9 +132,10 @@ document.addEventListener('DOMContentLoaded', () => {
             boxPadding: 4,
             usePointStyle: true,
             callbacks: {
+              title: ([point]) => formatUpdateTime(readings.times[point.dataIndex]),
               label: ({ parsed, dataIndex }) => {
-                const flag = quality[dataIndex] ?? 'Chưa rõ chất lượng';
-                return ` ${theme.name}: ${parsed.y} ${theme.unit} · ${flag}`;
+                const status = SENSOR_QUALITY_STYLES.get(quality[dataIndex]);
+                return ` ${parsed.y} ${theme.unit} · ${status?.label ?? 'Chưa rõ chất lượng'}`;
               }
             }
           }
@@ -161,14 +148,16 @@ document.addEventListener('DOMContentLoaded', () => {
               font: { size: 11.5 },
               maxRotation: 0,
               autoSkip: true,
-              maxTicksLimit: 8
+              maxTicksLimit: 6
             }
           },
           y: {
-            grid: { color: '#f1f5f9', borderDash: [3, 3], drawBorder: false },
+            border: { display: false, dash: [4, 4] },
+            grid: { color: '#e2e8f0' },
             ticks: {
               color: '#64748b',
               font: { size: 11 },
+              maxTicksLimit: 5,
               callback: (val) => `${val} ${theme.unit}`
             }
           }
@@ -182,50 +171,27 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   function updateStatsFromSummary(typeKey, stats) {
     const unit = SENSOR_THEMES[typeKey].unit;
-    const round1 = v => v != null ? parseFloat(v.toFixed(1)) : '—';
+    const format = v => Number.isFinite(v) ? `${Number(v.toFixed(1))} ${unit}` : '—';
 
     const elMin = document.getElementById(`${typeKey}Min`);
     const elMax = document.getElementById(`${typeKey}Max`);
     const elAvg = document.getElementById(`${typeKey}Avg`);
 
-    if (elMin) elMin.textContent = stats ? `${round1(stats.min)} ${unit}` : '—';
-    if (elMax) elMax.textContent = stats ? `${round1(stats.max)} ${unit}` : '—';
-    if (elAvg) elAvg.textContent = stats ? `${round1(stats.average)} ${unit}` : '—';
-  }
-
-  // =========================================================
-  // HIỂN THỊ TRẠNG THÁI LOADING / LỖI
-  // =========================================================
-  function setCardLoading(typeKey, loading) {
-    const canvasIds = { temp: 'chartTemp', air: 'chartAir', soil: 'chartSoil', light: 'chartLight' };
-    const canvas = document.getElementById(canvasIds[typeKey]);
-    if (!canvas) return;
-    const box = canvas.closest('.sensor-chart-box');
-    if (!box) return;
-    if (loading) {
-      if (!box.querySelector('.chart-loading-overlay')) {
-        const overlay = document.createElement('div');
-        overlay.className = 'chart-loading-overlay';
-        overlay.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.75);border-radius:8px;font-size:13px;color:#64748b;z-index:10;';
-        overlay.textContent = 'Đang tải dữ liệu...';
-        box.style.position = 'relative';
-        box.appendChild(overlay);
-      }
-    } else {
-      const overlay = box.querySelector('.chart-loading-overlay');
-      if (overlay) overlay.remove();
-    }
+    if (elMin) elMin.textContent = format(stats?.min);
+    if (elMax) elMax.textContent = format(stats?.max);
+    if (elAvg) elAvg.textContent = format(stats?.average);
   }
 
   // =========================================================
   // FETCH: Lấy dữ liệu chart + summary từ API
   // =========================================================
-  async function fetchSensorData(fieldId, { from, to }) {
+  async function fetchSensorData(fieldId, { from, to }, signal) {
+    const options = { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) };
     const range = new URLSearchParams({ from, to });
     const historyParams = new URLSearchParams({ from, to, size: '500' });
     const [historyRes, summaryRes] = await Promise.all([
-      fetch(`${API_BASE_URL}/fields/${fieldId}/history?${historyParams}`),
-      fetch(`${API_BASE_URL}/fields/${fieldId}/summary?${range}`)
+      fetch(`${API_BASE_URL}/fields/${fieldId}/history?${historyParams}`, options),
+      fetch(`${API_BASE_URL}/fields/${fieldId}/summary?${range}`, options)
     ]);
 
     if (!historyRes.ok) throw new Error(`History API lỗi: ${historyRes.status}`);
@@ -238,8 +204,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // Lịch sử trả bản ghi mới trước. Đảo thứ tự để vẽ từ cũ đến mới.
   function parseChartReadings(readings, rangeKey) {
     const ordered = [...readings].reverse();
+    const times = ordered.map(reading => reading.measuredAt);
     const parsed = {
-      labels: ordered.map(reading => formatLabel(reading.measuredAt, rangeKey)),
+      times,
+      labels: times.map(time => formatLabel(time, rangeKey)),
       quality: {}
     };
 
@@ -254,45 +222,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     return parsed;
-  }
-
-  // =========================================================
-  // LOAD CHARTS từ API (có fieldId)
-  // =========================================================
-  async function loadChartsFromAPI(fieldId, rangeKey, range = getRangeInstants(rangeKey)) {
-    ['temp', 'air', 'soil', 'light'].forEach(k => setCardLoading(k, true));
-
-    try {
-      const { readings, summaryData } = await fetchSensorData(fieldId, range);
-      const parsed = parseChartReadings(readings, rangeKey);
-      currentChartData = parsed;
-
-      // Render 4 biểu đồ
-      renderSensorChart('chartTemp',  'temp',  parsed.labels, parsed.temp, parsed.quality.temp);
-      renderSensorChart('chartAir',   'air',   parsed.labels, parsed.air, parsed.quality.air);
-      renderSensorChart('chartSoil',  'soil',  parsed.labels, parsed.soil, parsed.quality.soil);
-      renderSensorChart('chartLight', 'light', parsed.labels, parsed.light, parsed.quality.light);
-
-      // Cập nhật Summary (Min / Max / Avg)
-      const stats = summaryData.statistics || {};
-
-      updateStatsFromSummary('temp',  stats[SENSOR_KEY_MAP.temp]);
-      updateStatsFromSummary('air',   stats[SENSOR_KEY_MAP.air]);
-      updateStatsFromSummary('soil',  stats[SENSOR_KEY_MAP.soil]);
-      updateStatsFromSummary('light', stats[SENSOR_KEY_MAP.light]);
-      return true;
-    } catch (err) {
-      console.error('[Sensors] Lỗi tải dữ liệu từ API:', err);
-      const isCorsOrNetwork = err instanceof TypeError && err.message.includes('fetch');
-      if (isCorsOrNetwork) {
-        showToast('⚠️ Không thể kết nối backend (kiểm tra CORS hoặc server port 8080)');
-      } else {
-        showToast('⚠️ Không thể tải dữ liệu cảm biến: ' + err.message);
-      }
-      return false;
-    } finally {
-      ['temp', 'air', 'soil', 'light'].forEach(k => setCardLoading(k, false));
-    }
   }
 
   // =========================================================
@@ -324,100 +253,110 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // =========================================================
-  // ENTRY POINT: Lấy fieldId từ state, sau đó load dữ liệu
-  // =========================================================
-  async function initSensorsPage() {
-    const fieldId = getFieldId();
-    if (!fieldId) {
-      // Không có fieldId → chỉ thử lấy latest (không cần fieldId)
-      showToast('⚠️ Chưa cấu hình Field ID cho vườn. Hiển thị giá trị mới nhất.');
-      return;
-    }
-
-    await loadChartsFromAPI(fieldId, currentRange);
-  }
-
-  // Khởi chạy lần đầu
-  renderLatestValues({});
-  subscribeLatestTelemetry(renderLatestValues);
-  initSensorsPage();
-
-  // =========================================================
-  // XỬ LÝ NÚT BỘ LỌC THỜI GIAN
-  // =========================================================
-  const filterBtns = document.querySelectorAll('.time-btn-pill');
-  filterBtns.forEach(btn => {
-    btn.addEventListener('click', async () => {
-      filterBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentRange = btn.getAttribute('data-range') || '7d';
-
-      showToast(`Đang tải dữ liệu ${btn.textContent.trim().toLowerCase()}...`);
-
-      const fieldId = getFieldId();
-
-      if (fieldId) {
-        await loadChartsFromAPI(fieldId, currentRange);
-        showToast(`Đã tải dữ liệu ${btn.textContent.trim().toLowerCase()}`);
-      } else {
-        showToast('⚠️ Chưa cấu hình Field ID cho vườn');
-      }
-    });
-  });
-
-  // =========================================================
-  // NÚT TÙY CHỈNH NGÀY (date range picker)
-  // =========================================================
-  const startDateInput = document.getElementById('sensorStartDate');
-  const endDateInput   = document.getElementById('sensorEndDate');
-
-  async function loadCustomRange() {
-    if (!startDateInput || !endDateInput) return;
-    const fromVal = startDateInput.value;
-    const toVal   = endDateInput.value;
-    if (!fromVal || !toVal) return;
-
-    const from = new Date(fromVal + 'T00:00:00').toISOString();
-    const to   = new Date(toVal   + 'T23:59:59').toISOString();
-
-    const fieldId = getFieldId();
-
-    if (!fieldId) {
-      showToast('⚠️ Chưa cấu hình Field ID cho vườn');
-      return;
-    }
-
-    filterBtns.forEach(b => b.classList.remove('active'));
-    if (await loadChartsFromAPI(fieldId, 'custom', { from, to })) {
-      showToast(`Đã tải dữ liệu từ ${fromVal} đến ${toVal}`);
-    }
-  }
-
-  if (endDateInput) {
-    endDateInput.addEventListener('change', loadCustomRange);
-  }
-  if (startDateInput) {
-    startDateInput.addEventListener('change', () => {
-      if (endDateInput && endDateInput.value) loadCustomRange();
-    });
-  }
-
-  // =========================================================
-  // NÚT LÀM MỚI
-  // =========================================================
+  const start = document.getElementById('sensorStartDate');
+  const end = document.getElementById('sensorEndDate');
+  const filters = document.querySelectorAll('.time-btn-pill');
   const refreshBtn = document.getElementById('refreshSensorsBtn');
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', async () => {
-      showToast('Đang làm mới dữ liệu cảm biến...');
-      await initSensorsPage();
-      showToast('Đã làm mới dữ liệu cảm biến');
-    });
+  const exportBtn = document.getElementById('exportSensorBtn');
+  const message = document.getElementById('sensorMessage');
+  const charts = { temp: 'chartTemp', air: 'chartAir', soil: 'chartSoil', light: 'chartLight' };
+  let pending;
+
+  function localDate(iso) {
+    const date = new Date(iso);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   }
 
-  // =========================================================
+  function setChartMessage(key, text) {
+    const placeholder = document.getElementById(key + 'Message');
+    placeholder.textContent = text;
+    placeholder.hidden = !text;
+    document.getElementById(charts[key]).hidden = Boolean(text);
+  }
+
+  function resetCharts(text) {
+    currentChartData = null;
+    exportBtn.disabled = true;
+    for (const [key, id] of Object.entries(charts)) {
+      chartInstances[id]?.destroy();
+      delete chartInstances[id];
+      updateStatsFromSummary(key, null);
+      setChartMessage(key, text);
+    }
+  }
+
+  async function loadRange(rangeKey) {
+    pending?.abort();
+    pending = new AbortController();
+    const { signal } = pending;
+    currentRange = rangeKey;
+    for (const button of filters) {
+      const selected = button.dataset.range === currentRange;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', selected);
+    }
+
+    let range;
+    message.hidden = true;
+    refreshBtn.disabled = false;
+    if (rangeKey === 'custom') {
+      if (!start.value || !end.value || start.value > end.value) {
+        resetCharts('Chưa chọn khoảng thời gian hợp lệ');
+        message.textContent = 'Chọn đủ hai ngày và đảm bảo ngày bắt đầu không sau ngày kết thúc.';
+        message.hidden = false;
+        return;
+      }
+      range = {
+        from: new Date(start.value + 'T00:00:00').toISOString(),
+        to: new Date(end.value + 'T23:59:59.999').toISOString()
+      };
+    } else {
+      range = getRangeInstants(rangeKey);
+      start.value = localDate(range.from);
+      end.value = localDate(range.to);
+    }
+
+    resetCharts('Đang tải dữ liệu…');
+    refreshBtn.disabled = true;
+    try {
+      const { readings, summaryData } = await fetchSensorData(getFieldId(), range, signal);
+      if (signal.aborted) return;
+      const parsed = parseChartReadings(readings, rangeKey);
+      for (const [key, id] of Object.entries(charts)) {
+        updateStatsFromSummary(key, summaryData.statistics?.[SENSOR_KEY_MAP[key]]);
+        if (!parsed[key].some(Number.isFinite)) {
+          setChartMessage(key, 'Không có số đo trong khoảng đã chọn');
+        } else if (!window.Chart) {
+          setChartMessage(key, 'Không thể hiển thị biểu đồ');
+        } else {
+          setChartMessage(key, '');
+          renderSensorChart(id, key, parsed);
+        }
+      }
+      currentChartData = parsed;
+      exportBtn.disabled = readings.length === 0;
+      return true;
+    } catch (error) {
+      if (signal.aborted) return;
+      resetCharts('Chưa có dữ liệu lịch sử');
+      message.textContent = 'Không thể tải lịch sử cảm biến. Kiểm tra kết nối và nhấn Làm mới để thử lại.';
+      message.hidden = false;
+      console.warn('[Sensors]', error.message);
+    } finally {
+      if (!signal.aborted) refreshBtn.disabled = false;
+    }
+  }
+
+  filters.forEach(button => button.addEventListener('click', () => loadRange(button.dataset.range)));
+  for (const input of [start, end]) input.addEventListener('change', () => loadRange('custom'));
+  refreshBtn.addEventListener('click', async () => {
+    if (await loadRange(currentRange)) showToast('Đã cập nhật lịch sử cảm biến');
+  });
+  subscribeLatestTelemetry(renderLatestValues);
+  loadRange(currentRange);
+
   // NÚT XUẤT CSV
   // =========================================================
-  const exportBtn = document.getElementById('exportSensorBtn');
   if (exportBtn) {
     exportBtn.addEventListener('click', () => {
       const d = currentChartData;

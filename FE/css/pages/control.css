@@ -2,38 +2,57 @@
    Device Control Page Styles (css/pages/control.css)
    ========================================================================== */
 
-.control-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  max-width: 680px;
+.rules-grid {
+  display: grid;
+  grid-template-columns: minmax(304px, 1fr) minmax(0, 1.75fr);
+  align-items: start;
+  gap: var(--gap);
 }
 
-.control-card-header {
+.tabs-nav {
+  display: flex;
+  gap: 28px;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 22px;
+}
+
+.tab-btn {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 18px;
-}
-
-.control-device-info {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.control-status-text {
-  font-size: 12.5px;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 10px 4px 12px;
+  font-size: 14.5px;
   font-weight: 600;
-  color: #94a3b8;
-  margin-top: 2px;
+  color: #64748b;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  font-family: inherit;
+  transition: all 0.2s ease;
 }
 
-.control-status-text.active {
-  color: #16a34a;
+.tab-btn.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
 }
 
-/* ================= MANUAL CONTROL (CASSAVA STYLE) ================= */
+.tab-btn svg { width: 19px; }
+#manualScheduleCard { container-type: inline-size; }
+#manualScheduleCard :is(th, td) { padding-inline: 10px; }
+#manualPageNumbers { flex-wrap: wrap; justify-content: center; }
+#manualPagination > div { width: 100%; justify-content: space-between; }
+#manualPagination .btn { min-height: 34px; white-space: nowrap; }
+
+@container (max-width: 875px) {
+  .rules-grid { grid-template-columns: 1fr; }
+}
+
+@container (max-width: 430px) {
+  #manualPageNumbers > :not(.btn-primary) { display: none; }
+  .tab-btn { font-size: 13px; }
+}
+
 .manual-actions-vertical {
   display: flex;
   flex-direction: column;
@@ -129,38 +148,22 @@
 
 /* ================= MODAL DIALOG ================= */
 .modal-backdrop {
-  position: fixed;
-  inset: 0;
+  margin: auto;
+  width: min(440px, 92vw);
+  max-height: 92dvh;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+.modal-backdrop::backdrop {
   background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.25s ease;
 }
-
-.modal-backdrop.show {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.modal-dialog {
-  background: #ffffff;
-  border-radius: 14px;
-  width: 90%;
-  max-width: 440px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  padding: 24px;
-  transform: translateY(-16px) scale(0.98);
-  transition: all 0.25s ease;
-}
-
-.modal-backdrop.show .modal-dialog {
-  transform: translateY(0) scale(1);
-}
+body:has(.modal-backdrop[open]) { overflow: hidden; }
+.modal-dialog { padding: clamp(16px, 4vw, 24px); }
+.modal-info-row { gap: 8px; overflow-wrap: anywhere; }
+.modal-footer .btn { padding-inline: 12px; }
 
 .modal-header {
   display: flex;
@@ -218,4 +221,7 @@
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+}
+@container (max-width: 500px) {
+  #manualScheduleCard .table-container { container-name: stacked; container-type: inline-size; }
 }

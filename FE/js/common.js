@@ -102,6 +102,7 @@ function showToast(message) {
   if (!toast) {
     toast = document.createElement('div');
     toast.id = 'app-toast';
+    toast.setAttribute('role', 'status');
     toast.className = 'toast-box';
     document.body.appendChild(toast);
   }
@@ -113,224 +114,150 @@ function showToast(message) {
   }, 2600);
 }
 
-/* ================= SIDEBAR MANAGEMENT ================= */
+/* ================= SHARED NAVIGATION ================= */
 const SIDEBAR_NAV_ITEMS = [
-  {
-    page: 'overview.html',
-    title: 'Tổng quan',
-    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1V9.5z"/></svg>'
-  },
-  {
-    page: 'sensors.html',
-    title: 'Cảm biến',
-    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>'
-  },
-  {
-    page: 'control.html',
-    title: 'Điều khiển thiết bị',
-    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.09H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'
-  },
-  {
-    page: 'history.html',
-    title: 'Lịch sử',
-    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
-  },
-  {
-    page: 'settings.html',
-    title: 'Cài đặt',
-    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>'
-  }
+  ['overview.html', 'Tổng quan', '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'],
+  ['sensors.html', 'Cảm biến', '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/>'],
+  ['control.html', 'Điều khiển thiết bị', '<path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>'],
+  ['history.html', 'Lịch sử', '<path d="M3 4v5h5M3.5 9a9 9 0 1 1 .5 7M12 7v5l3 2"/>'],
+  ['settings.html', 'Cài đặt', '<circle cx="12" cy="12" r="3"/><path d="m10 2-.6 2.3-2 .9L5 4l-2.5 4 1.9 1.8v4.4L2.5 16 5 20l2.4-1.2 2 .9L10 22h4l.6-2.3 2-.9L19 20l2.5-4-1.9-1.8V9.8L21.5 8 19 4l-2.4 1.2-2-.9L14 2z"/>']
 ];
 
-function renderSidebar() {
-  const sidebar = document.getElementById('sidebar');
-  if (!sidebar) return;
+function navIcon(shape) {
+  return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
+}
 
-  const isCollapsed = localStorage.getItem('SIDEBAR_COLLAPSED') === 'true';
-  if (isCollapsed) {
-    sidebar.classList.add('collapsed');
-    document.documentElement.classList.add('sidebar-collapsed');
+const mobileMenu = matchMedia('(max-width: 900px)');
+
+function syncSidebar() {
+  const root = document.documentElement;
+  const sidebar = document.getElementById('sidebar');
+  const toggle = document.querySelector('.menu-toggle');
+  const open = mobileMenu.matches && root.classList.contains('menu-open');
+  const expanded = mobileMenu.matches ? open : !root.classList.contains('sidebar-collapsed');
+  document.querySelector('.main-wrapper').inert = open;
+  sidebar.inert = mobileMenu.matches && !open;
+  toggle.setAttribute('aria-expanded', expanded);
+  toggle.title = expanded ? 'Thu gọn menu' : 'Mở menu';
+}
+
+function toggleSidebar() {
+  const root = document.documentElement;
+  if (mobileMenu.matches) {
+    const open = root.classList.toggle('menu-open');
+    syncSidebar();
+    document.querySelector(open ? '.menu-close' : '.menu-toggle').focus();
   } else {
-    sidebar.classList.remove('collapsed');
-    document.documentElement.classList.remove('sidebar-collapsed');
+    localStorage.setItem('SIDEBAR_COLLAPSED', root.classList.toggle('sidebar-collapsed'));
+    syncSidebar();
   }
-
-  // Lấy tên file trang hiện tại để gán class active
-  const currentPath = window.location.pathname;
-  let currentPage = currentPath.substring(currentPath.lastIndexOf('/') + 1) || 'overview.html';
-  if (!currentPage.endsWith('.html')) currentPage = 'overview.html';
-  if (currentPage === 'index.html') currentPage = 'overview.html';
-
-  const navHtml = SIDEBAR_NAV_ITEMS.map(item => {
-    const isActive = (currentPage === item.page) ? 'active' : '';
-    return `
-      <a href="${item.page}" class="nav-link ${isActive}" title="${item.title}" data-page="${item.page}">
-        ${item.icon}
-        <span>${item.title}</span>
-      </a>
-    `;
-  }).join('');
-
-  sidebar.innerHTML = `
-    <a href="overview.html" class="sidebar-brand">
-      <div class="brand-logo">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z"/>
-        </svg>
-      </div>
-      <span class="brand-title">Smart Greenhouse</span>
-    </a>
-
-    <nav class="sidebar-nav">
-      ${navHtml}
-    </nav>
-
-    <div class="sidebar-footer">
-      <div class="sidebar-footer-label">Trạng thái hệ thống</div>
-      <div class="system-status">
-        <span class="status-dot"></span>
-        <span>Online</span>
-      </div>
-    </div>
-  `;
-
-  initSidebar();
 }
 
-window.toggleSidebar = function () {
-  const sidebar = document.getElementById('sidebar');
-  if (sidebar) {
-    const isCollapsed = sidebar.classList.toggle('collapsed');
-    if (isCollapsed) {
-      document.documentElement.classList.add('sidebar-collapsed');
-    } else {
-      document.documentElement.classList.remove('sidebar-collapsed');
-    }
-    localStorage.setItem('SIDEBAR_COLLAPSED', isCollapsed ? 'true' : 'false');
-  }
-};
-
-function initSidebar() {
-  const sidebar = document.getElementById('sidebar');
-  if (!sidebar) return;
-
-  // Khôi phục trạng thái thu gọn từ localStorage
-  if (localStorage.getItem('SIDEBAR_COLLAPSED') === 'true') {
-    sidebar.classList.add('collapsed');
-    document.documentElement.classList.add('sidebar-collapsed');
-  } else {
-    sidebar.classList.remove('collapsed');
-    document.documentElement.classList.remove('sidebar-collapsed');
-  }
-
-  // Tự động gán title tooltip cho các nav-link khi thu gọn
-  document.querySelectorAll('.nav-link').forEach(link => {
-    const span = link.querySelector('span');
-    if (span && !link.getAttribute('title')) {
-      link.setAttribute('title', span.textContent.trim());
-    }
-  });
-
-  const toggleBtn = document.querySelector('.menu-toggle');
-  if (toggleBtn) {
-    toggleBtn.onclick = function (e) {
-      e.preventDefault();
-      window.toggleSidebar();
-    };
-  }
-
-  // Bật lại hiệu ứng chuyển động sau khi giao diện ban đầu đã ổn định
-  setTimeout(() => {
-    document.documentElement.classList.remove('preload-transitions');
-  }, 80);
+function setConnectionStatus(label, state) {
+  const status = document.querySelector('.system-status');
+  if (!status) return;
+  status.dataset.state = state;
+  status.textContent = label;
+  status.title = label;
 }
 
-/* ================= TOPBAR MANAGEMENT ================= */
-function renderTopbar() {
-  const topbar = document.getElementById('topbar') || document.querySelector('.topbar');
-  if (!topbar) return;
-
-  const currentPath = window.location.pathname;
-  let currentPage = currentPath.substring(currentPath.lastIndexOf('/') + 1) || 'overview.html';
-  if (!currentPage.endsWith('.html')) currentPage = 'overview.html';
-  if (currentPage === 'index.html') currentPage = 'overview.html';
-
-  // Ẩn hoàn toàn mục chọn nhà kính ở tất cả các tab theo yêu cầu
-  const hideGreenhouseSelector = true;
-
-  const state = getAppState();
-
-  const selectorHtml = hideGreenhouseSelector ? '' : `
-    <select id="greenhouseSelector" class="greenhouse-selector">
-      ${state.zones.map(z => `<option value="${z.name}" ${z.name === state.selectedZone ? 'selected' : ''}>${z.name}</option>`).join('')}
-    </select>
-  `;
-
-  topbar.innerHTML = `
-    <div class="topbar-left">
-      <button class="menu-toggle" title="Thu gọn menu" onclick="toggleSidebar()">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="3" y1="6" x2="21" y2="6" />
-          <line x1="3" y1="12" x2="21" y2="12" />
-          <line x1="3" y1="18" x2="21" y2="18" />
-        </svg>
-      </button>
-      ${selectorHtml}
-    </div>
-
-    <div class="topbar-right">
-      <span class="topbar-datetime" id="topbarDatetime">28/04/2025 &nbsp;10:24</span>
-      <button class="notif-btn" title="Thông báo" onclick="showToast('Không có cảnh báo mới chưa đọc')">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
-          <path
-            d="M12 22a2.02 2.02 0 0 1-2.01-2h4a2.02 2.02 0 0 1-1.99 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />
-        </svg>
-        <span class="notif-badge"></span>
-      </button>
-      <div class="user-profile" onclick="window.location.href='settings.html'">
-        <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80"
-          alt="admin" class="user-avatar">
-        <span>admin</span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-      </div>
-    </div>
-  `;
-
-  // Gắn sự kiện chọn nhà kính nếu trang có hiển thị selector
-  if (!hideGreenhouseSelector) {
-    const selector = document.getElementById('greenhouseSelector');
-    if (selector) {
-      selector.addEventListener('change', (e) => {
-        const s = getAppState();
-        s.selectedZone = e.target.value;
-        saveAppState(s);
-        showToast(`Đã chuyển sang ${s.selectedZone}`);
-      });
-    }
-  }
-
-  updateTopbarDatetime();
-}
-
-function updateTopbarDatetime() {
-  const dtEl = document.getElementById('topbarDatetime');
-  if (!dtEl) return;
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const dStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
-  const tStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  dtEl.innerHTML = `${dStr} &nbsp;${tStr}`;
+function updateNetworkStatus() {
+  setConnectionStatus(navigator.onLine ? 'Có kết nối mạng' : 'Mất kết nối mạng',
+    navigator.onLine ? 'online' : 'offline');
 }
 
 function initCommonLayout() {
-  renderTopbar();
-  renderSidebar();
+  const sidebar = document.getElementById('sidebar');
+  if (!sidebar) return;
+  const page = location.pathname.split('/').pop();
+  const title = SIDEBAR_NAV_ITEMS.find(([url]) => url === page)?.[1]
+    ?? document.querySelector('h1')?.textContent ?? 'Smart Greenhouse';
+  const links = SIDEBAR_NAV_ITEMS.map(([url, name, icon]) => `
+    <a href="${url}" class="nav-link" ${page === url ? 'aria-current="page"' : ''} title="${name}">
+      ${navIcon(icon)}<span>${name}</span>
+    </a>`).join('');
+
+  sidebar.innerHTML = `
+    <div class="sidebar-heading">
+      <a href="overview.html" class="sidebar-brand" aria-label="Smart Greenhouse">
+        <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path d="M4 29V13L18 3l14 10v16H4Z" stroke="#4ade80" stroke-width="2.8" stroke-linejoin="round"/>
+          <path d="M18 29c0-7-2-11-9-11 1 6 4 7 8 7m1-2c6-1 9-4 9-10-7 0-10 4-9 10" fill="#4ade80"/>
+          <path d="M18 29v-8" stroke="#4ade80" stroke-width="2"/>
+        </svg>
+        <span>Smart Greenhouse</span>
+      </a>
+      <button class="menu-close" type="button" title="Đóng menu" onclick="toggleSidebar()">
+        ${navIcon('<path d="m6 6 12 12M6 18 18 6"/>')}
+      </button>
+    </div>
+    <nav class="sidebar-nav" aria-label="Menu chính">${links}</nav>
+    <div class="sidebar-footer">
+      <div class="system-status" role="status"></div>
+      <button type="button" class="nav-link" title="Đăng xuất" onclick="logout()">
+        ${navIcon('<path d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5"/>')}<span>Đăng xuất</span>
+      </button>
+    </div>`;
+
+  document.getElementById('topbar').innerHTML = `
+    <div class="topbar-left">
+      <button class="menu-toggle" aria-controls="sidebar" onclick="toggleSidebar()">
+        ${navIcon('<path d="M3 6h18M3 12h18M3 18h18"/>')}
+      </button>
+      <a href="overview.html" class="home-link" title="Trang chủ">
+        ${navIcon('<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/>')}
+      </a>
+      <span class="breadcrumb-separator">/</span>
+      <span class="breadcrumb">${title}</span>
+    </div>
+    <div class="topbar-right">
+      <span class="topbar-clock">
+        ${navIcon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>')}
+        <time id="topbarDatetime"></time>
+      </span>
+      <button class="notif-btn" title="Thông báo" onclick="showToast('Không có thông báo mới')">
+        ${navIcon('<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 6-2.5 8H21c0-2-3-2-3-8m-8 11a2.3 2.3 0 0 0 4 0"/>')}
+      </button>
+      <a class="user-profile" href="settings.html" title="Cài đặt">
+        <span class="user-avatar">A</span><span>admin</span>
+        ${navIcon('<path d="m6 9 6 6 6-6"/>')}
+      </a>
+    </div>`;
+  updateTopbarDatetime();
+  updateNetworkStatus();
+  syncSidebar();
+  requestAnimationFrame(() => document.documentElement.classList.remove('preload-transitions'));
 }
 
-// Cập nhật đồng hồ topbar mỗi 30 giây
-setInterval(updateTopbarDatetime, 30000);
+function updateTopbarDatetime() {
+  const time = document.getElementById('topbarDatetime');
+  if (!time) return;
+  const now = new Date();
+  time.dateTime = now.toISOString();
+  time.textContent = now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) + '   ·   ' +
+    now.toLocaleTimeString('vi-VN', { timeStyle: 'short' });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const sidebar = document.getElementById('sidebar');
+  if (!sidebar) return;
+  const backdrop = document.createElement('div');
+  backdrop.className = 'menu-backdrop';
+  backdrop.addEventListener('click', toggleSidebar);
+  sidebar.after(backdrop);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.documentElement.classList.contains('menu-open')) toggleSidebar();
+  });
+  mobileMenu.addEventListener('change', () => {
+    document.documentElement.classList.remove('menu-open');
+    syncSidebar();
+  });
+  window.addEventListener('online', updateNetworkStatus);
+  window.addEventListener('offline', updateNetworkStatus);
+  initCommonLayout();
+  setInterval(updateTopbarDatetime, 30000);
+});
 
 window.logout = function () {
   if (confirm('Bạn có chắc chắn muốn đăng xuất khỏi hệ thống không?')) {
@@ -341,9 +268,6 @@ window.logout = function () {
     }, 400);
   }
 };
-
-document.addEventListener('DOMContentLoaded', initCommonLayout);
-
 
 const useSameOriginApi = window.SMART_GREENHOUSE_SAME_ORIGIN_API === true;
 const apiGatewayOrigin = useSameOriginApi ? '' : 'http://localhost:8080';
@@ -356,9 +280,9 @@ const SENSOR_READING_KEYS = {
 };
 
 const SENSOR_QUALITY_STYLES = new Map([
-  ['OK', { badge: 'badge-green', point: '#15803d' }],
-  ['INVALID', { badge: 'badge-yellow', point: '#ca8a04' }],
-  ['ANOMALY', { badge: 'badge-red', point: '#dc2626' }]
+  ['OK', { label: 'Hợp lệ', badge: 'badge-green', point: '#15803d' }],
+  ['INVALID', { label: 'Không hợp lệ', badge: 'badge-yellow', point: '#ca8a04' }],
+  ['ANOMALY', { label: 'Bất thường', badge: 'badge-red', point: '#dc2626' }]
 ]);
 
 function getSensorQualityFlag(quality, keys) {
@@ -369,13 +293,16 @@ function getSensorQualityFlag(quality, keys) {
 function renderSensorQualityBadge(badge, quality, keys) {
   if (!badge) return;
   const flag = getSensorQualityFlag(quality, keys);
-  const label = flag ?? '—';
+  badge.hidden = !flag;
+  if (!flag) return;
+  badge.title = flag;
+  const { label } = SENSOR_QUALITY_STYLES.get(flag);
 
   if (badge.textContent !== label) badge.textContent = label;
   for (const [status, style] of SENSOR_QUALITY_STYLES) {
     badge.classList.toggle(style.badge, flag === status);
   }
-  badge.classList.toggle('badge-neutral', !flag);
+  badge.classList.remove('badge-neutral');
 }
 
 // Mỗi trang dùng một kết nối cho các giá trị cảm biến hiện tại.
@@ -387,11 +314,19 @@ function subscribeLatestTelemetry(onReading) {
   let retry;
   let delay = 1000;
 
+  window.removeEventListener('online', updateNetworkStatus);
+  window.removeEventListener('offline', updateNetworkStatus);
+  setConnectionStatus('Đang kết nối…', 'pending');
+
   function connect() {
     socket = new WebSocket(url);
-    socket.onopen = () => { delay = 1000; };
+    socket.onopen = () => {
+      delay = 1000;
+      setConnectionStatus('Đã kết nối cảm biến', 'online');
+    };
     socket.onmessage = event => onReading(JSON.parse(event.data));
     socket.onclose = () => {
+      setConnectionStatus('Mất kết nối cảm biến', 'offline');
       retry = setTimeout(connect, delay);
       delay = Math.min(delay * 2, 15000);
     };
