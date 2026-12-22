@@ -12,6 +12,9 @@ document.addEventListener('DOMContentLoaded', () => {
     'quat-thong-gio': { id: 'FAN_01',  name: 'Quạt thông gió', type: 'fan', defaultMinutes: 15 }
   };
 
+  const POLL_MS = 10000; // chu kỳ cập nhật trạng thái / gửi lại lệnh OFF
+  let pollTimer = null;
+
   // Timer tự động ngắt theo tab
   const autoOffTimers = {
     'tuoi-cay': null,
@@ -182,8 +185,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================
   // BACKEND API: GỬI LỆNH ĐIỀU KHIỂN THIẾT BỊ (ON / OFF)
   // =========================================================
-  async function sendDeviceCommand(deviceId, action) {
-    const fieldId = getActiveFieldId();
+  async function sendDeviceCommand(deviceId, action, fieldId = getActiveFieldId()) {
 
     try {
       const res = await apiFetch(`/devices/${deviceId}/commands`, {
@@ -253,6 +255,45 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // =========================================================
+  // TỰ ĐỘNG NGẮT: thời điểm kết thúc được lưu lại, không mất khi tải lại trang
+  // =========================================================
+  function markStopped(tab) {
+    clearTimeout(autoOffTimers[tab]);
+    autoOffTimers[tab] = null;
+    const s = getAppState();
+    if (tab === 'quat-thong-gio') s.fanOn = false;
+    else s.pumpOn = false;
+    (s.manualSchedules || []).forEach(item => {
+      if (item.targetTab === tab && item.status === 'RUNNING') item.status = 'DONE';
+    });
+    if (s.activeRuns) delete s.activeRuns[tab];
+    saveAppState(s);
+  }
+
+  function armAutoOff(tab, delay) {
+    clearTimeout(autoOffTimers[tab]);
+    const run = getAppState().activeRuns?.[tab];
+    if (!run) return;
+
+    autoOffTimers[tab] = setTimeout(async () => {
+      // Lần chạy có thể đã được dừng hoặc thay mới (ví dụ ở tab trình duyệt khác)
+      if (getAppState().activeRuns?.[tab]?.endsAt !== run.endsAt) return;
+      const device = DEVICE_MAP[tab];
+      try {
+        await sendDeviceCommand(device.id, 'OFF', run.fieldId);
+      } catch (e) {
+        showToast(`⚠️ Chưa tắt được ${device.name.toLowerCase()}, sẽ thử lại.`);
+        armAutoOff(tab, POLL_MS);
+        return;
+      }
+      markStopped(tab);
+      updateRunButtonUI();
+      loadManualSchedules();
+      showToast(`Đã hoàn tất chu kỳ ${device.name.toLowerCase()} (${run.minutes} phút)`);
+    }, delay ?? Math.max(0, run.endsAt - Date.now()));
+  }
+
+  // =========================================================
   // HÀM DỪNG THIẾT BỊ NGAY LẬP TỨC (DÙNG CHO NÚT DỪNG LỚN)
   // =========================================================
   async function stopActiveDevice() {
@@ -261,35 +302,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     showToast(`Đang gửi lệnh dừng ${currentDevice.name.toLowerCase()}...`);
 
-    // Xóa timer auto-off nếu có
-    if (autoOffTimers[activeTab]) {
-      clearTimeout(autoOffTimers[activeTab]);
-      autoOffTimers[activeTab] = null;
-    }
-
     try {
-      await sendDeviceCommand(currentDevice.id, 'OFF');
+      await sendDeviceCommand(currentDevice.id, 'OFF', getAppState().activeRuns?.[activeTab]?.fieldId);
       showToast(`Đã dừng ${currentDevice.name.toLowerCase()} thành công!`);
     } catch (err) {
-      showToast(`⚠️ Không thể kết nối backend: ${err.message}. Đã dừng trạng thái.`);
+      // Giữ nguyên trạng thái đang chạy để người dùng bấm Dừng lại
+      showToast(`⚠️ Chưa dừng được ${currentDevice.name.toLowerCase()}: ${err.message}`);
+      return;
     }
 
-    const stateObj = getAppState();
-    if (activeTab === 'quat-thong-gio') {
-      stateObj.fanOn = false;
-    } else {
-      stateObj.pumpOn = false;
-    }
-
-    // Chuyển các lịch đang RUNNING của tab này thành DONE
-    (stateObj.manualSchedules || []).forEach(item => {
-      if (item.targetTab === activeTab && item.status === 'RUNNING') {
-        item.status = 'DONE';
-      }
-    });
-
+    markStopped(activeTab);
     addActivityLog(currentDevice.name, `Dừng ${currentDevice.name.toLowerCase()} thủ công ngay lập tức`, 'Thành công');
-    saveAppState(stateObj);
 
     // Cập nhật lại giao diện nút và bảng
     updateRunButtonUI();
@@ -444,7 +467,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   let scheduleRequest;
-  async function loadManualSchedules() {
+  async function loadManualSchedules({ silent = false } = {}) {
+    clearTimeout(pollTimer);
     scheduleRequest?.abort();
     scheduleRequest = new AbortController();
     const { signal } = scheduleRequest;
@@ -455,8 +479,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const states = { waiting: 'PENDING', running: 'RUNNING', finished: 'DONE', cancel: 'CANCELLED' };
     const pageSize = 100;
     const tbody = document.getElementById('manualScheduleTableBody');
-    document.getElementById('manualPagination').style.display = 'none';
-    tbody.innerHTML = '<tr><td colspan="4">Đang tải lịch thủ công…</td></tr>';
+    if (!silent) {
+      document.getElementById('manualPagination').style.display = 'none';
+      tbody.innerHTML = '<tr><td colspan="4">Đang tải lịch thủ công…</td></tr>';
+    }
 
     let loadedFromServer = false;
     try {
@@ -468,6 +494,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const start = Date.parse(item.startTime);
           activities.set(item.id, {
             id: item.id,
+            startMs: Number.isFinite(start) ? start : 0,
             scheduledTime: Number.isFinite(start) ? new Date(start).toLocaleString('vi-VN') : '—',
             durationMinutes: Number.isFinite(item.durationSeconds)
               ? Number((item.durationSeconds / 60).toFixed(2)) : null,
@@ -478,16 +505,40 @@ document.addEventListener('DOMContentLoaded', () => {
         if (items.length < pageSize) break;
       }
       cachedScheduleList = Array.from(activities.values());
+      // Backend chưa ghi nhận lần chạy này: vẫn hiển thị dựa trên dữ liệu đã lưu trên máy
+      const run = getAppState().activeRuns?.[activeTab];
+      const runStart = run ? run.endsAt - run.minutes * 60000 : 0;
+      // Bản ghi "running" cũ bị treo không được che mất lần chạy mới
+      if (run && !cachedScheduleList.some(i => i.status === 'RUNNING' && Math.abs(i.startMs - runStart) < 60000)) {
+        cachedScheduleList.unshift({
+          id: `local-${run.endsAt}`,
+          startMs: runStart,
+          scheduledTime: new Date(run.endsAt - run.minutes * 60000).toLocaleString('vi-VN'),
+          durationMinutes: run.minutes,
+          status: 'RUNNING'
+        });
+      }
+      // Mới nhất lên đầu, để lần chạy vừa bật không rơi sang trang sau
+      cachedScheduleList.sort((a, b) => b.startMs - a.startMs);
       loadedFromServer = true;
     } catch (error) {
       if (signal.aborted) return false;
       console.warn('[Automation API] Không thể tải hoạt động thiết bị:', error.message);
+      if (silent) {
+        pollTimer = setTimeout(() => loadManualSchedules({ silent: true }), POLL_MS);
+        return false;
+      }
       cachedScheduleList = (getAppState().manualSchedules || []).filter(item => item.targetTab === activeTab);
       showToast('Không thể tải lịch từ máy chủ. Đang hiển thị lịch lưu trên máy.');
     }
 
-    currentPage = 1;
+    currentPage = silent
+      ? Math.min(currentPage, Math.max(1, Math.ceil(cachedScheduleList.length / PAGE_SIZE)))
+      : 1;
     renderSchedulePage();
+    // Luôn cập nhật khi trang đang mở, để lịch hẹn tự chuyển trạng thái
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(() => loadManualSchedules({ silent: true }), POLL_MS);
     return loadedFromServer;
   }
 
@@ -685,6 +736,13 @@ document.addEventListener('DOMContentLoaded', () => {
         stateObj.pumpOn = true;
       }
 
+      stateObj.activeRuns ??= {};
+      stateObj.activeRuns[activeTab] = {
+        fieldId: getActiveFieldId(),
+        minutes: durationVal,
+        endsAt: Date.now() + durationVal * 60 * 1000
+      };
+
       saveAppState(stateObj);
       addActivityLog(currentDevice.name, `Kích hoạt ${currentDevice.name.toLowerCase()} thủ công ngay lập tức (${durationVal} phút)`, 'Thành công');
 
@@ -693,28 +751,17 @@ document.addEventListener('DOMContentLoaded', () => {
       loadManualSchedules();
 
       // Hẹn giờ tự động tắt sau khi hết thời gian chạy
-      if (durationVal > 0) {
-        if (autoOffTimers[activeTab]) clearTimeout(autoOffTimers[activeTab]);
-
-        autoOffTimers[activeTab] = setTimeout(async () => {
-          try {
-            await sendDeviceCommand(currentDevice.id, 'OFF');
-            console.log(`[Auto Stop] Đã tự động ngắt ${currentDevice.name} sau ${durationVal} phút`);
-          } catch (e) {
-            console.warn('[Auto Stop] Lỗi gửi lệnh ngắt tự động:', e.message);
-          }
-          const s = getAppState();
-          if (activeTab === 'quat-thong-gio') s.fanOn = false;
-          else s.pumpOn = false;
-          saveAppState(s);
-
-          updateRunButtonUI();
-          loadManualSchedules();
-          showToast(`Đã hoàn tất chu kỳ ${currentDevice.name.toLowerCase()} (${durationVal} phút)`);
-        }, durationVal * 60 * 1000);
-      }
+      armAutoOff(activeTab);
     });
   }
+
+  // Quay lại tab trình duyệt thì cập nhật ngay (tab chạy nền bị trình duyệt làm chậm timer)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) loadManualSchedules({ silent: true });
+  });
+
+  // Khôi phục timer (lần chạy đã quá hạn sẽ được gửi OFF ngay)
+  Object.keys(DEVICE_MAP).forEach(tab => armAutoOff(tab));
 
   updateManualTabLabels(getActiveTab());
   updateRunButtonUI();
