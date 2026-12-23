@@ -39,7 +39,7 @@ bool lightReady = false;
 
 // ================= TIMING =================
 
-constexpr uint32_t SAMPLE_INTERVAL_MS = 12000;
+constexpr uint32_t SAMPLE_INTERVAL_MS = 60000;
 constexpr uint8_t SAMPLES_PER_WINDOW = 5;
 
 uint32_t lastSampleMs = 0;
