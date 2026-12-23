@@ -26,7 +26,7 @@ Base URL: `http://localhost:8080/api/telemetry`
 |---|---|---|---|
 | `/latest` | WebSocket | Nhận số đo mới nhất (tất cả field) | — |
 | `/fields/{fieldId}/history` | GET | Lấy các lần đo cho biểu đồ, mới nhất trước | `from`, `to` (ISO 8601), `page` (mặc định 0), `size` (mặc định 100, tối đa 1000) |
-| `/fields/{fieldId}/summary` | GET | Lấy thống kê Min / Max / Avg | `from`, `to` (ISO 8601) |
+| `/fields/{fieldId}/summary` | GET | Lấy thống kê Min / Max / Avg, bỏ qua số đo `INVALID` | `from`, `to` (ISO 8601) |
 
 ### Dữ liệu mẫu — WebSocket `/latest`
 
@@ -35,10 +35,10 @@ Base URL: `http://localhost:8080/api/telemetry`
   "id": "664f1a2b3c4d5e6f7a8b9c0d",
   "fieldId": "664f1a2b3c4d5e6f7a8b9c01",
   "raw": {
-    "air_temperature": 28.4,
-    "air_humidity": 72.3,
-    "soil_moisture": 42.7,
-    "light_intensity": 562.0
+    "temperature": 28.4,
+    "relativeHumidity": 72.3,
+    "soilMoisture": 42.7,
+    "lightLux": 562.0
   },
   "measuredAt": "2026-11-07T04:10:00Z",
   "receivedAt": "2026-11-07T04:10:01Z"
@@ -58,10 +58,10 @@ Base URL: `http://localhost:8080/api/telemetry`
       "id": "664f1a2b3c4d5e6f7a8b9c0d",
       "fieldId": "664f1a2b3c4d5e6f7a8b9c01",
       "raw": {
-        "air_temperature": 25.1,
-        "air_humidity": 78.5,
-        "soil_moisture": 44.2,
-        "light_intensity": 480.0
+        "temperature": 25.1,
+        "relativeHumidity": 78.5,
+        "soilMoisture": 44.2,
+        "lightLux": 480.0
       },
       "measuredAt": "2026-11-01T06:00:00Z",
       "receivedAt": "2026-11-01T06:00:01Z"
@@ -77,10 +77,10 @@ Base URL: `http://localhost:8080/api/telemetry`
   "fieldId": "664f1a2b3c4d5e6f7a8b9c01",
   "totalReadings": 1024,
   "statistics": {
-    "air_temperature": { "average": 27.6, "min": 23.1, "max": 34.2 },
-    "air_humidity":    { "average": 70.8, "min": 56.2, "max": 92.1 },
-    "soil_moisture":   { "average": 41.5, "min": 38.6, "max": 46.5 },
-    "light_intensity": { "average": 503.0,"min": 0.0,  "max": 985.0 }
+    "temperature": { "average": 27.6, "min": 23.1, "max": 34.2 },
+    "relativeHumidity":    { "average": 70.8, "min": 56.2, "max": 92.1 },
+    "soilMoisture":   { "average": 41.5, "min": 38.6, "max": 46.5 },
+    "lightLux": { "average": 503.0,"min": 0.0,  "max": 985.0 }
   }
 }
 ```
@@ -93,10 +93,10 @@ Backend lưu dữ liệu trong trường `raw` của `SensorReading` với các 
 
 | Tên hiển thị | Key backend (`raw`) | Key frontend |
 |---|---|---|
-| Nhiệt độ không khí | `air_temperature` | `temp` |
-| Độ ẩm không khí | `air_humidity` | `air` |
-| Độ ẩm đất | `soil_moisture` | `soil` |
-| Cường độ ánh sáng | `light_intensity` | `light` |
+| Nhiệt độ không khí | `temperature` | `temp` |
+| Độ ẩm không khí | `relativeHumidity` | `air` |
+| Độ ẩm đất | `soilMoisture` | `soil` |
+| Cường độ ánh sáng | `lightLux` | `light` |
 
 ---
 
