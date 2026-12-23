@@ -2,7 +2,6 @@ package com.smartgreenhouse.rules;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -15,12 +14,6 @@ public class RuleController {
 
     public RuleController(RuleService rules) {
         this.rules = rules;
-    }
-
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public Rule create(@Valid @RequestBody RuleDefinition definition) {
-        return rules.create(definition);
     }
 
     @GetMapping("/{id}")

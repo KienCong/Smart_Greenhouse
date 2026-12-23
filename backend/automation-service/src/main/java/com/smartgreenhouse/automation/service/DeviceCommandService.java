@@ -19,7 +19,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 
 @Service
 public class DeviceCommandService {
@@ -91,34 +90,10 @@ public class DeviceCommandService {
         return DeviceCommandResponse.from(result);
     }
 
-    public DeviceCommandResponse getCommand(String commandId) {
-        return DeviceCommandResponse.from(findCommand(commandId));
-    }
-
     private deviceCommand findCommand(String commandId) {
         return repository.findById(commandId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Command not found"));
-    }
-
-    public List<DeviceCommandResponse> getDeviceHistory(
-            String deviceId) {
-
-        return repository
-                .findByDeviceIdOrderByCreatedAtDesc(deviceId)
-                .stream()
-                .map(DeviceCommandResponse::from)
-                .toList();
-    }
-
-    public List<DeviceCommandResponse> getFieldHistory(
-            String fieldId) {
-
-        return repository
-                .findByFieldIdOrderByCreatedAtDesc(fieldId)
-                .stream()
-                .map(DeviceCommandResponse::from)
-                .toList();
     }
 
     public void acknowledge(

@@ -4,7 +4,7 @@
 > **File thay đổi:**  
 > - `FE/js/control.js` (kết nối API thực tế, cơ chế fallback, hỗ trợ lệnh tức thời và lập lịch)  
 > - `backend/automation-service/src/main/java/com/smartgreenhouse/automation/controller/DeviceCommandController.java` (`@CrossOrigin`)  
-> - `backend/automation-service/src/main/java/com/smartgreenhouse/automation/controller/DeviceScheduleController.java` (`@CrossOrigin`, API get & delete schedules)  
+> - `backend/automation-service/src/main/java/com/smartgreenhouse/automation/controller/DeviceScheduleController.java` (`@CrossOrigin`, API delete schedules)  
 > - `backend/automation-service/src/main/java/com/smartgreenhouse/automation/service/DeviceScheduleService.java`  
 > - `backend/automation-service/src/main/java/com/smartgreenhouse/automation/repository/DeviceScheduleRepository.java`
 
@@ -24,7 +24,8 @@ Frontend (control.js)
         │
         ├── [1] POST /devices/{deviceId}/commands (ON/OFF tức thì)
         ├── [2] POST /schedules/{fieldId}         (Đặt lịch hẹn giờ)
-        └── [3] GET  /schedules/{fieldId}         (Lấy danh sách lịch)
+        ├── [3] GET  /fields/{fieldId}/activities (Lấy danh sách hoạt động và lịch)
+        └── [4] DELETE /schedules/{scheduleId}    (Hủy lịch)
         │
         ▼
 API Gateway (Port 8080) / Trực tiếp (Port 8085)
@@ -46,11 +47,9 @@ Base URL Trực tiếp (Fallback): `http://localhost:8085/api/automation`
 | Endpoint | Method | Chức năng | Body / Tham số |
 |---|---|---|---|
 | `/devices/{deviceId}/commands` | `POST` | Gửi lệnh bật (`ON`) hoặc tắt (`OFF`) tức thời | `{ "fieldId": "...", "action": "ON" \| "OFF" }` |
-| `/commands/{commandId}` | `GET` | Kiểm tra trạng thái thực thi của lệnh | `commandId` (Path variable) |
 | `/schedules/{fieldId}` | `POST` | Tạo lịch hẹn giờ hoạt động cho thiết bị | `{ "deviceRef": "...", "startTime": "...", "durationSeconds": 300, "triggerType": "MANUAL" }` |
-| `/schedules/{fieldId}` | `GET` | Lấy danh sách lịch đã tạo của khu vực | `fieldId` (Path variable) |
+| `/fields/{fieldId}/activities` | `GET` | Lấy hoạt động thiết bị, gồm cả lịch hẹn giờ | `type`, `page`, `size` (Query) |
 | `/schedules/{scheduleId}` | `DELETE` | Hủy / xóa lịch hẹn giờ | `scheduleId` (Path variable) |
-| `/fields/{fieldId}/history` | `GET` | Lấy lịch sử tất cả lệnh điều khiển của khu vực | `fieldId` (Path variable) |
 
 ---
 
@@ -80,7 +79,7 @@ Khớp với quy ước trong mã nguồn firmware ESP32 (`esp32_gateway/src/com
    - Định dạng ISO 8601 kèm time zone offset chuẩn (ví dụ `2026-11-08T06:00:00+07:00`) để Spring Boot ánh xạ chính xác vào `OffsetDateTime`.
    - Gửi `POST /schedules/{fieldId}`.
 5. **Hiển thị danh sách lịch thông minh:**
-   - Ưu tiên đồng bộ danh sách lịch từ MongoDB qua `GET /schedules/{fieldId}`.
+   - Ưu tiên đồng bộ danh sách từ MongoDB qua `GET /fields/{fieldId}/activities`.
    - Tự động tính toán trạng thái (`PENDING`, `RUNNING`, `DONE`) dựa trên `startTime` và `endTime`.
    - Nếu chưa kết nối được máy chủ, tự động chuyển về dữ liệu lưu tạm trong `localStorage`.
 
@@ -90,7 +89,6 @@ Khớp với quy ước trong mã nguồn firmware ESP32 (`esp32_gateway/src/com
 
 1. **Thêm `@CrossOrigin(origins = "*")`:**
    - Đã thêm vào `DeviceCommandController.java` và `DeviceScheduleController.java` để loại bỏ rào cản CORS của trình duyệt web.
-2. **Bổ sung endpoint tra cứu và xóa lịch:**
-   - `GET /api/automation/schedules/{fieldId}`: Lấy danh sách lịch theo khu vực sắp xếp theo thời gian mới nhất.
+2. **Bổ sung endpoint xóa lịch:**
    - `DELETE /api/automation/schedules/{scheduleId}`: Cho phép người dùng hủy lịch đã tạo.
 

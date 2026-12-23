@@ -12,14 +12,11 @@ WAIT_SECONDS=5   # chờ bao lâu để kiểm tra service còn sống
 
 # Service list (bỏ comment để bật service)
 SERVICES=(
-    # "auth-service"
-    # "field-service"
     # "device-service"
     "telemetry-service"
     "automation-service"
     "rule-service"
     "ai-service"
-    # "alert-service"
     "api-gateway"
 )
 
