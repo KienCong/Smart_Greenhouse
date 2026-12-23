@@ -32,13 +32,6 @@ public class RuleService {
         return fields;
     }
 
-    public Rule create(RuleDefinition input) {
-        Document rule = fields(input).append("_id", new ObjectId());
-        rule.putIfAbsent("enabled", true);
-        rules.insertOne(rule);
-        return response(rule);
-    }
-
     public Rule get(String id) {
         return response(rules.find(eq("_id", objectId(id))).first());
     }

@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
-import java.util.List;
 
 import static com.smartgreenhouse.automation.model.DeviceActivity.CANCEL;
 import static com.smartgreenhouse.automation.model.DeviceActivity.FINISHED;
@@ -74,10 +73,6 @@ public class DeviceScheduleService {
             }
             throw e;
         }
-    }
-
-    public List<DeviceSchedule> getSchedulesByField(String fieldId) {
-        return repository.findByFieldIdOrderByStartTimeDesc(fieldId);
     }
 
     public synchronized void delete(String scheduleId) {

@@ -19,16 +19,6 @@ public class TelemetryController {
         this.telemetryService = telemetryService;
     }
 
-    // GET /api/telemetry/fields/{fieldId}/latest
-    @GetMapping("/fields/{fieldId}/latest")
-    public TelemetryResponse getLatestByField(
-            @PathVariable String fieldId
-    ) {
-
-        return telemetryService.getLatestByField(fieldId);
-    }
-
-
     // GET /api/telemetry/fields/{fieldId}/history
     @GetMapping("/fields/{fieldId}/history")
     public TelemetryHistoryResponse getHistory(
@@ -79,33 +69,6 @@ public class TelemetryController {
                 fieldId,
                 from,
                 to
-        );
-    }
-
-
-    // GET /api/telemetry/fields/{fieldId}/chart
-    @GetMapping("/fields/{fieldId}/chart")
-    public TelemetryChartResponse getChart(
-
-            @PathVariable String fieldId,
-
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            Instant from,
-
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            Instant to,
-
-            @RequestParam(defaultValue = "1000")
-            int limit
-    ) {
-
-        return telemetryService.getChart(
-                fieldId,
-                from,
-                to,
-                limit
         );
     }
 }

@@ -12,8 +12,4 @@ public interface DeviceScheduleRepository
     List<DeviceSchedule> findByStartTimeLessThanEqual(
             Instant now
     );
-
-    List<DeviceSchedule> findByFieldIdOrderByStartTimeDesc(
-            String fieldId
-    );
 }
