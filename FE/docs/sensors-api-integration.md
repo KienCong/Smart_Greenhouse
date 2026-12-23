@@ -24,11 +24,11 @@ Base URL: `http://localhost:8080/api/telemetry`
 
 | Endpoint | Method | Mục đích | Tham số |
 |---|---|---|---|
-| `/latest` | GET | Lấy giá trị cảm biến mới nhất (tất cả field) | — |
-| `/fields/{fieldId}/chart` | GET | Lấy data points cho biểu đồ | `from`, `to` (ISO 8601), `limit` (mặc định 500) |
+| `/latest` | WebSocket | Nhận số đo mới nhất (tất cả field) | — |
+| `/fields/{fieldId}/history` | GET | Lấy các lần đo cho biểu đồ, mới nhất trước | `from`, `to` (ISO 8601), `page` (mặc định 0), `size` (mặc định 100, tối đa 1000) |
 | `/fields/{fieldId}/summary` | GET | Lấy thống kê Min / Max / Avg | `from`, `to` (ISO 8601) |
 
-### Response mẫu — `/latest`
+### Dữ liệu mẫu — WebSocket `/latest`
 
 ```json
 {
@@ -45,22 +45,26 @@ Base URL: `http://localhost:8080/api/telemetry`
 }
 ```
 
-### Response mẫu — `/fields/{fieldId}/chart`
+### Response mẫu — `/fields/{fieldId}/history`
 
 ```json
 {
   "fieldId": "664f1a2b3c4d5e6f7a8b9c01",
-  "from": "2026-10-31T00:00:00Z",
-  "to":   "2026-11-07T00:00:00Z",
-  "points": [
+  "totalElements": 1024,
+  "page": 0,
+  "size": 500,
+  "readings": [
     {
-      "timestamp": "2026-11-01T06:00:00Z",
-      "values": {
+      "id": "664f1a2b3c4d5e6f7a8b9c0d",
+      "fieldId": "664f1a2b3c4d5e6f7a8b9c01",
+      "raw": {
         "air_temperature": 25.1,
         "air_humidity": 78.5,
         "soil_moisture": 44.2,
         "light_intensity": 480.0
-      }
+      },
+      "measuredAt": "2026-11-01T06:00:00Z",
+      "receivedAt": "2026-11-01T06:00:01Z"
     }
   ]
 }
@@ -100,28 +104,24 @@ Backend lưu dữ liệu trong trường `raw` của `SensorReading` với các 
 
 ```mermaid
 flowchart TD
-    A["Trang sensors.html tải xong\n(DOMContentLoaded)"] --> B["initSensorsPage()"]
-    B --> C{"Lấy fieldId\ntừ AppState"}
-    C -->|Có fieldId| D["Gọi song song\nfetch /latest\nfetch /chart\nfetch /summary"]
-    C -->|Không có fieldId| E["Chỉ gọi /latest\nHiện toast cảnh báo"]
-    D --> F["parseChartPoints()\nChuyển points[] → labels[], temp[], air[]..."]
+    A["Trang sensors.html tải xong\n(DOMContentLoaded)"] --> W["subscribeLatestTelemetry()\nWebSocket /latest"]
+    A --> B["loadRange(currentRange)"]
+    W --> C["renderLatestValues()\nCập nhật giá trị Current"]
+    B --> D["fetchSensorData()\nGọi song song /history và /summary"]
+    D --> F["parseChartReadings()"]
     F --> G["renderSensorChart()\nVẽ 4 biểu đồ Chart.js"]
-    F --> H["updateStatsFromSummary()\nCập nhật Min / Max / Avg / Current"]
-    G --> I["Hoàn tất hiển thị"]
-    H --> I
-    E --> H2["Cập nhật giá trị Current\ntừ /latest"]
-    H2 --> I
+    D --> H["updateStatsFromSummary()\nCập nhật Min / Max / Avg"]
 ```
 
 ### Các hành động người dùng
 
 ```mermaid
 flowchart LR
-    P1["Nút pill\n24h / 7d / 30d"] -->|click| R1["loadChartsFromAPI(fieldId, rangeKey)"]
-    P2["Date picker\ntùy chỉnh"] -->|change| R2["loadCustomRange(from, to)"]
-    P3["Nút Làm mới"] -->|click| R3["initSensorsPage()"]
+    P1["Nút pill\n24h / 7d / 30d"] -->|click| R1["loadRange(rangeKey)"]
+    P2["Date picker\ntùy chỉnh"] -->|change| R2["loadRange('custom')"]
+    P3["Nút Làm mới"] -->|click| R3["loadRange(currentRange)"]
     P4["Nút Xuất CSV"] -->|click| R4["Xuất currentChartData\nthành file .csv"]
-    R1 & R2 & R3 --> API["/chart + /summary API"]
+    R1 & R2 & R3 --> API["/history + /summary API"]
 ```
 
 ---
@@ -130,15 +130,12 @@ flowchart LR
 
 | Hàm | Mô tả |
 |---|---|
-| `initSensorsPage()` | Entry point — lấy fieldId từ state, gọi song song `/latest`, `/chart`, `/summary` |
-| `fetchSensorData(fieldId, rangeKey)` | Gọi `/chart` và `/summary` theo khoảng thời gian |
-| `fetchLatest()` | Gọi `/latest` lấy giá trị hiện tại |
-| `parseChartPoints(points, rangeKey)` | Chuyển mảng `ChartPoint[]` → arrays `labels, temp, air, soil, light` |
-| `loadChartsFromAPI(fieldId, rangeKey)` | Gọi API → render chart + cập nhật stats |
-| `loadCustomRange()` | Xử lý date picker tùy chỉnh → gọi API với `from`/`to` cụ thể |
-| `renderSensorChart(canvasId, typeKey, labels, data)` | Vẽ / cập nhật Chart.js (giữ nguyên từ bản cũ) |
-| `updateStatsFromSummary(typeKey, stats, currentVal)` | Cập nhật Min/Max/Avg/Current lên DOM |
-| `setCardLoading(typeKey, loading)` | Hiện / ẩn overlay "Đang tải..." trên mỗi card |
+| `loadRange(rangeKey)` | Tải lịch sử và thống kê theo khoảng đã chọn, gồm cả `'custom'` |
+| `fetchSensorData(fieldId, range, signal)` | Gọi song song `/history` và `/summary` |
+| `renderLatestValues(reading)` | Cập nhật giá trị hiện tại từ WebSocket `/latest` |
+| `parseChartReadings(readings, rangeKey)` | Đảo thứ tự các lần đo và chuyển thành dữ liệu biểu đồ |
+| `renderSensorChart(canvasId, typeKey, readings)` | Vẽ / cập nhật Chart.js |
+| `updateStatsFromSummary(typeKey, stats)` | Cập nhật Min/Max/Avg lên DOM |
 | `getRangeInstants(rangeKey)` | Tính `from` và `to` (ISO 8601) từ range key `'24h'`, `'7d'`, `'30d'` |
 | `formatLabel(isoString, rangeKey)` | Format timestamp → label trục X (`HH:mm` hoặc `dd/MM`) |
 
@@ -176,7 +173,7 @@ zones: [
 > ```
 
 > [!NOTE]
-> Nếu chưa điền `fieldId`, trang vẫn hoạt động nhưng chỉ hiển thị giá trị hiện tại từ `/latest` (không có biểu đồ theo field). Một toast cảnh báo sẽ xuất hiện.
+> `sensors.js` hiện dùng `fieldId` ghi cứng trong `getFieldId()`, chưa lấy từ `common.js`.
 
 ---
 
@@ -184,9 +181,8 @@ zones: [
 
 | Tình huống | Hành vi |
 |---|---|
-| Backend không chạy / mạng lỗi | Hiện toast `⚠️ Không thể tải dữ liệu cảm biến từ máy chủ` |
-| `fieldId` chưa được cấu hình | Hiện toast cảnh báo, chỉ load `/latest` |
-| API trả về lỗi HTTP (4xx/5xx) | Log ra console, hiện toast lỗi |
+| Backend không chạy / mạng lỗi | Hiện thông báo không thể tải lịch sử cảm biến |
+| API trả về lỗi HTTP (4xx/5xx) | Log ra console, hiện thông báo lỗi trên trang |
 | Không có dữ liệu để xuất CSV | Hiện toast `Không có dữ liệu để xuất` |
 
 ---

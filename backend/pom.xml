@@ -42,13 +42,10 @@
     <!-- Microservices -->
     <modules>
         <module>api-gateway</module>
-        <module>auth-service</module>
-        <module>field-service</module>
         <module>device-service</module>
         <module>telemetry-service</module>
         <module>automation-service</module>
         <module>rule-service</module>
-        <module>alert-service</module>
     </modules>
 
     <!-- Common build configuration -->

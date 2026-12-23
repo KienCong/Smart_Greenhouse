@@ -50,41 +50,7 @@ public class TelemetryService {
 
 
     // =========================================
-    // 2. GET LATEST BY FIELD
-    // =========================================
-
-    public TelemetryResponse getLatestByField(String fieldId) {
-
-        ObjectId objectId = validateFieldId(fieldId);
-
-        Query query = new Query(
-                Criteria.where("fieldId").is(objectId)
-        );
-
-        query.with(Sort.by(
-                Sort.Direction.DESC,
-                "measuredAt"
-        ));
-
-        query.limit(1);
-
-        SensorReading reading = mongoTemplate.findOne(
-                query,
-                SensorReading.class
-        );
-
-        if (reading == null) {
-            throw new NoSuchElementException(
-                    "No telemetry data found for field: " + fieldId
-            );
-        }
-
-        return toResponse(reading);
-    }
-
-
-    // =========================================
-    // 3. GET HISTORY BY FIELD
+    // 2. GET HISTORY BY FIELD
     // =========================================
 
     public TelemetryHistoryResponse getHistory(
@@ -152,7 +118,7 @@ public class TelemetryService {
 
 
     // =========================================
-    // 4. GET SUMMARY
+    // 3. GET SUMMARY
     // =========================================
 
     public TelemetrySummaryResponse getSummary(
@@ -237,66 +203,6 @@ public class TelemetryService {
                 to,
                 readings.size(),
                 statistics
-        );
-    }
-
-
-    // =========================================
-    // 5. GET CHART DATA
-    // =========================================
-
-    public TelemetryChartResponse getChart(
-            String fieldId,
-            Instant from,
-            Instant to,
-            int limit
-    ) {
-
-        ObjectId objectId = validateFieldId(fieldId);
-
-        validateTimeRange(from, to);
-
-        if (limit < 1 || limit > 5000) {
-            throw new IllegalArgumentException(
-                    "Limit must be between 1 and 5000"
-            );
-        }
-
-        Criteria criteria = Criteria.where("fieldId").is(objectId);
-
-        if (from != null || to != null) {
-            criteria = addTimeCriteria(criteria, from, to);
-        }
-
-        Query query = new Query(criteria);
-
-        query.with(Sort.by(
-                Sort.Direction.ASC,
-                "measuredAt"
-        ));
-
-        query.limit(limit);
-
-        List<SensorReading> readings = mongoTemplate.find(
-                query,
-                SensorReading.class
-        );
-
-        List<TelemetryChartResponse.ChartPoint> points =
-                readings.stream()
-                        .map(reading ->
-                                new TelemetryChartResponse.ChartPoint(
-                                        reading.getMeasuredAt(),
-                                        reading.getRaw()
-                                )
-                        )
-                        .toList();
-
-        return new TelemetryChartResponse(
-                fieldId,
-                from,
-                to,
-                points
         );
     }
 
