@@ -19,6 +19,14 @@ import java.util.stream.Collectors;
 @Service
 public class TelemetryService {
 
+    // Tên trường hiện tại đứng đầu, sau đó là các tên cũ (khớp SENSOR_READING_KEYS ở FE).
+    private static final List<List<String>> SENSOR_KEYS = List.of(
+            List.of("temperature", "air_temperature_c", "air_temperature"),
+            List.of("relativeHumidity", "air_humidity_pct", "air_humidity"),
+            List.of("soilMoisture", "soil_moisture_pct", "soil_moisture"),
+            List.of("lightLux", "light_lux", "light_intensity")
+    );
+
     private final MongoTemplate mongoTemplate;
 
     public TelemetryService(MongoTemplate mongoTemplate) {
@@ -142,21 +150,17 @@ public class TelemetryService {
                 SensorReading.class
         );
 
-        String[] sensors = {
-                "air_temperature",
-                "air_humidity",
-                "soil_moisture",
-                "light_intensity"
-        };
-
         Map<String, TelemetrySummaryResponse.SensorStatistics>
                 statistics = new LinkedHashMap<>();
 
-        for (String sensor : sensors) {
+        for (List<String> keys : SENSOR_KEYS) {
+
+            String sensor = keys.get(0);
 
             List<Double> values = readings.stream()
+                    .filter(reading -> !isInvalid(reading.getQuality(), keys))
                     .map(reading -> getNumericValue(
-                            reading.getRaw(), sensor
+                            reading.getRaw(), keys
                     ))
                     .filter(Objects::nonNull)
                     .filter(Double::isFinite)
@@ -256,19 +260,33 @@ public class TelemetryService {
     }
 
 
+    private boolean isInvalid(
+            Map<String, ?> quality,
+            List<String> keys
+    ) {
+
+        return quality != null && keys.stream()
+                .map(quality::get)
+                .filter(Objects::nonNull)
+                .anyMatch(flag -> "INVALID".equalsIgnoreCase(
+                        flag.toString().trim()
+                ));
+    }
+
+
     private Double getNumericValue(
             Map<String, Object> raw,
-            String key
+            List<String> keys
     ) {
 
         if (raw == null) {
             return null;
         }
 
-        Object value = raw.get(key);
-
-        if (value instanceof Number number) {
-            return number.doubleValue();
+        for (String key : keys) {
+            if (raw.get(key) instanceof Number number) {
+                return number.doubleValue();
+            }
         }
 
         return null;
